@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Loader2, IndianRupee, Printer, Calendar, Receipt } from 'lucide-react';
 import Swal from 'sweetalert2';
@@ -63,6 +63,10 @@ export default function Collection() {
   const [success, setSuccess] = useState(false);
   const [receiptData, setReceiptData] = useState(null);
   const [isPOSPrint, setIsPOSPrint] = useState(false);
+  const [completedPrintCount, setCompletedPrintCount] = useState(0);
+  const [activePrintCount, setActivePrintCount] = useState(0);
+  const [isPrinting, setIsPrinting] = useState(false);
+  const isPrintingRef = useRef(false);
 
   useEffect(() => {
     const fetchCustomerAndCategory = async () => {
@@ -134,6 +138,8 @@ export default function Collection() {
       const res = await api.post('/payments/collect', payload);
       if (res.data?.success) {
         setReceiptData(res.data.data);
+        setCompletedPrintCount(0);
+        setActivePrintCount(0);
         setSuccess(true);
         setShowConfirm(false);
       }
@@ -153,18 +159,65 @@ export default function Collection() {
     return <div className="p-6 text-center text-red-500">Customer not found.</div>;
   }
 
-  const handlePrintReceipt = (isPOS = false) => {
-    setIsPOSPrint(isPOS);
-    setTimeout(async () => {
-      window.print();
-      if (receiptData?.incomeId) {
-        try {
-          await api.post(`/accounting/income/${receiptData.incomeId}/print`);
-        } catch (err) {
-          console.error('Failed to track print count:', err);
+  const handlePrintReceipt = async (isPOS = false) => {
+    if (isPrintingRef.current) return;
+    isPrintingRef.current = true;
+    setIsPrinting(true);
+
+    if (receiptData?.incomeId) {
+      try {
+        const res = await api.post(`/accounting/income/${receiptData.incomeId}/print`);
+        if (res.data?.success && typeof res.data.printCount === 'number') {
+          const serverCount = Number(res.data.printCount);
+          const displayPrintCount = Math.max(0, serverCount - 1);
+          setActivePrintCount(displayPrintCount);
+          setCompletedPrintCount(serverCount);
+        } else {
+          const fallbackCopyCount = Math.max(1, completedPrintCount || 1);
+          setActivePrintCount(fallbackCopyCount);
+          setCompletedPrintCount((prev) => Math.max(prev, fallbackCopyCount));
         }
+      } catch (err) {
+        console.error('Failed to track print count:', err);
+        const fallbackCopyCount = Math.max(1, completedPrintCount || 1);
+        setActivePrintCount(fallbackCopyCount);
+        setCompletedPrintCount((prev) => Math.max(prev, fallbackCopyCount));
       }
-    }, 100);
+    } else {
+      const fallbackCopyCount = completedPrintCount === 0 ? 0 : completedPrintCount;
+      setActivePrintCount(fallbackCopyCount);
+      setCompletedPrintCount((prev) => prev + 1);
+    }
+
+    setIsPOSPrint(isPOS);
+
+    let released = false;
+    let safetyTimer = null;
+
+    const releaseLock = () => {
+      if (released) return;
+      released = true;
+      window.removeEventListener('afterprint', onAfterPrint);
+      if (safetyTimer) clearTimeout(safetyTimer);
+      setTimeout(() => {
+        isPrintingRef.current = false;
+        setIsPrinting(false);
+      }, 1500);
+    };
+
+    const onAfterPrint = () => {
+      releaseLock();
+    };
+
+    window.addEventListener('afterprint', onAfterPrint);
+
+    setTimeout(() => {
+      try {
+        window.print();
+      } finally {
+        safetyTimer = setTimeout(releaseLock, 2500);
+      }
+    }, 200);
   };
 
   if (success) {
@@ -179,15 +232,41 @@ export default function Collection() {
         <div className="w-full flex gap-3 mb-3">
           <button 
             onClick={() => handlePrintReceipt(true)}
-            className="flex-1 flex items-center justify-center gap-2 bg-slate-800 text-white font-bold py-4 rounded-xl shadow-md active:bg-slate-900 transition-colors"
+            disabled={isPrinting}
+            className="flex-1 flex items-center justify-center gap-2 bg-slate-800 text-white font-bold py-4 rounded-xl shadow-md active:bg-slate-900 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            <Receipt className="w-5 h-5" /> Print (POS)
+            {isPrinting ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" /> Printing...
+              </>
+            ) : completedPrintCount === 0 ? (
+              <>
+                <Receipt className="w-5 h-5" /> Print Original (POS)
+              </>
+            ) : (
+              <>
+                <Receipt className="w-5 h-5" /> Reprint Copy #{completedPrintCount} (POS)
+              </>
+            )}
           </button>
           <button 
             onClick={() => handlePrintReceipt(false)}
-            className="flex-1 flex items-center justify-center gap-2 bg-slate-800 text-white font-bold py-4 rounded-xl shadow-md active:bg-slate-900 transition-colors"
+            disabled={isPrinting}
+            className="flex-1 flex items-center justify-center gap-2 bg-slate-800 text-white font-bold py-4 rounded-xl shadow-md active:bg-slate-900 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           >
-            <Printer className="w-5 h-5" /> Print (A4)
+            {isPrinting ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" /> Printing...
+              </>
+            ) : completedPrintCount === 0 ? (
+              <>
+                <Printer className="w-5 h-5" /> Print Original (A4)
+              </>
+            ) : (
+              <>
+                <Printer className="w-5 h-5" /> Reprint Copy #{completedPrintCount} (A4)
+              </>
+            )}
           </button>
         </div>
 
@@ -210,8 +289,7 @@ export default function Collection() {
           bonusFee={bonusFee}
           isPOS={isPOSPrint}
           balanceSnapshot={receiptData?.balanceSnapshot}
-          printCount={0}
-          dualCopy={true}
+          printCount={activePrintCount}
         />
       </div>
     );

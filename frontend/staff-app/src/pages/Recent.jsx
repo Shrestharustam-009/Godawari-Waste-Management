@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Loader2, ArrowLeft, History, IndianRupee, Printer, Receipt } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
@@ -12,6 +12,8 @@ export default function Recent() {
   const [error, setError] = useState(null);
   const [selectedTxToPrint, setSelectedTxToPrint] = useState(null);
   const [isPOSPrint, setIsPOSPrint] = useState(false);
+  const [printingTxId, setPrintingTxId] = useState(null);
+  const isPrintingRef = useRef(false);
   const navigate = useNavigate();
   const { user } = useAuth();
   const { formatDate } = useSettings();
@@ -37,32 +39,59 @@ export default function Recent() {
   };
 
   const handlePrint = async (tx, isPOS = false) => {
+    if (isPrintingRef.current) return;
+    isPrintingRef.current = true;
+    setPrintingTxId(tx.id);
+
     try {
-      // 1. Tell backend we are printing this invoice
+      // 1. Tell backend we are printing this invoice first (atomic ticket)
       const res = await api.post(`/accounting/income/${tx.id}/print`);
-      if (res.data?.success) {
-        setTransactions(prev => prev.map(item => item.id === tx.id ? { ...item, printCount: res.data.printCount } : item));
+      if (res.data?.success && typeof res.data.printCount === 'number') {
+        const serverCount = Number(res.data.printCount);
+        const displayPrintCount = Math.max(0, serverCount - 1);
+        setTransactions(prev => prev.map(item => item.id === tx.id ? { ...item, printCount: serverCount } : item));
+        setSelectedTxToPrint({ ...tx, printCount: displayPrintCount });
+      } else {
+        const fallbackCopyCount = Math.max(1, Number(tx.printCount || 0) || 1);
+        setSelectedTxToPrint({ ...tx, printCount: fallbackCopyCount });
       }
-      
-      // 2. Set the data with updated print count
-      setSelectedTxToPrint(tx);
-      setIsPOSPrint(isPOS);
-      
-      // 3. Print
-      setTimeout(() => {
-        window.print();
-        setSelectedTxToPrint(null); // Cleanup after print dialog closes
-      }, 300); // give it slightly more time to render the new state
     } catch (error) {
       console.error('Print tracking failed:', error);
-      // Fallback: print anyway if offline
-      setSelectedTxToPrint({ ...tx, printCount: 2 }); // assume copy if it fails
-      setIsPOSPrint(isPOS);
-      setTimeout(() => {
-        window.print();
-        setSelectedTxToPrint(null);
-      }, 300);
+      // Fail-safe: never default to Original (0) on network failure
+      const fallbackCopyCount = Math.max(1, Number(tx.printCount || 0) || 1);
+      setSelectedTxToPrint({ ...tx, printCount: fallbackCopyCount });
     }
+
+    setIsPOSPrint(isPOS);
+
+    let released = false;
+    let safetyTimer = null;
+
+    const cleanupAfterPrint = () => {
+      if (released) return;
+      released = true;
+      window.removeEventListener('afterprint', onAfterPrint);
+      if (safetyTimer) clearTimeout(safetyTimer);
+      setSelectedTxToPrint(null);
+      setTimeout(() => {
+        isPrintingRef.current = false;
+        setPrintingTxId(null);
+      }, 1500);
+    };
+
+    const onAfterPrint = () => {
+      cleanupAfterPrint();
+    };
+
+    window.addEventListener('afterprint', onAfterPrint);
+
+    setTimeout(() => {
+      try {
+        window.print();
+      } finally {
+        safetyTimer = setTimeout(cleanupAfterPrint, 2500);
+      }
+    }, 250);
   };
 
   return (
@@ -112,19 +141,34 @@ export default function Recent() {
                     <div className="flex bg-emerald-50 rounded overflow-hidden divide-x divide-emerald-100">
                       <button 
                         onClick={() => handlePrint(tx, true)}
-                        className="px-2 py-1.5 text-emerald-600 hover:bg-emerald-100 transition-colors flex items-center gap-1 text-[10px] font-bold uppercase"
+                        disabled={Boolean(printingTxId)}
+                        className="px-2 py-1.5 text-emerald-600 hover:bg-emerald-100 transition-colors flex items-center gap-1 text-[10px] font-bold uppercase disabled:opacity-50 disabled:cursor-not-allowed"
                         title="Print POS Receipt"
                       >
-                        <Receipt className="w-3.5 h-3.5" /> POS
+                        {printingTxId === tx.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Receipt className="w-3.5 h-3.5" />
+                        )} POS
                       </button>
                       <button 
                         onClick={() => handlePrint(tx, false)}
-                        className="px-2 py-1.5 text-emerald-600 hover:bg-emerald-100 transition-colors flex items-center gap-1 text-[10px] font-bold uppercase"
+                        disabled={Boolean(printingTxId)}
+                        className="px-2 py-1.5 text-emerald-600 hover:bg-emerald-100 transition-colors flex items-center gap-1 text-[10px] font-bold uppercase disabled:opacity-50 disabled:cursor-not-allowed"
                         title="Print A4 Invoice"
                       >
-                        <Printer className="w-3.5 h-3.5" /> A4
+                        {printingTxId === tx.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Printer className="w-3.5 h-3.5" />
+                        )} A4
                       </button>
                     </div>
+                    {Number(tx.printCount || 0) > 0 && (
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                        Printed ×{tx.printCount}
+                      </span>
+                    )}
                     <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 uppercase">
                       {tx.paymentMethod}
                     </span>
