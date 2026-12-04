@@ -744,6 +744,43 @@ async function processSalesReturnRoute(req, res) {
 // IRD REPORTING (ADMIN ONLY)
 // ============================================================================
 
+function mergeVatBonusEntries(vatRecords = []) {
+  const bonusByBaseKey = new Map();
+  for (const rec of vatRecords) {
+    if (rec.idempotencyKey && rec.idempotencyKey.endsWith('_bonus')) {
+      const baseKey = rec.idempotencyKey.slice(0, -6);
+      bonusByBaseKey.set(baseKey, rec);
+    }
+  }
+
+  const mergedBonusIds = new Set();
+  const result = [];
+
+  for (const rec of vatRecords) {
+    if (mergedBonusIds.has(rec.id)) continue;
+
+    if (rec.idempotencyKey && !rec.idempotencyKey.endsWith('_bonus')) {
+      const pairedBonus = bonusByBaseKey.get(rec.idempotencyKey);
+      if (pairedBonus && pairedBonus.customerId === rec.customerId) {
+        mergedBonusIds.add(pairedBonus.id);
+        result.push({
+          ...rec,
+          amount: new Decimal(rec.amount.toString()).plus(pairedBonus.amount.toString()).toFixed(2),
+          baseAmount: new Decimal(rec.baseAmount.toString()).plus(pairedBonus.baseAmount.toString()).toFixed(2),
+          vatAmount: new Decimal(rec.vatAmount.toString()).plus(pairedBonus.vatAmount.toString()).toFixed(2),
+          bonusIncludedAmount: pairedBonus.amount.toString(),
+          bonusReceiptId: pairedBonus.id,
+        });
+        continue;
+      }
+    }
+
+    result.push(rec);
+  }
+
+  return result.filter(rec => !mergedBonusIds.has(rec.id));
+}
+
 async function getVatRegister(req, res) {
   try {
     const { startDate, endDate, search } = req.query;
@@ -779,12 +816,42 @@ async function getVatRegister(req, res) {
       where,
       include: {
         customer: { select: { customerId: true, name: true, vatNumber: true, assignedArea: true } },
-        collectedBy: { select: { name: true } }
+        collectedBy: { select: { name: true } },
+        incomeCategory: { select: { name: true } }
       },
       orderBy: { date: 'desc' }
     });
 
-    return res.status(200).json({ success: true, data: vatRecords });
+    // When searching (e.g. by parent REC-ID), ensure any paired '_bonus' entry is also fetched for merging
+    let recordsToMerge = vatRecords;
+    if (search && search.trim() && vatRecords.length > 0) {
+      const existingIds = new Set(vatRecords.map(r => r.id));
+      const pairedKeys = vatRecords
+        .filter(r => r.idempotencyKey && !r.idempotencyKey.endsWith('_bonus'))
+        .map(r => `${r.idempotencyKey}_bonus`);
+      if (pairedKeys.length > 0) {
+        const extraBonus = await prisma.incomeLedger.findMany({
+          where: {
+            idempotencyKey: { in: pairedKeys },
+            vatAmount: { gt: 0 },
+            isDeleted: false,
+          },
+          include: {
+            customer: { select: { customerId: true, name: true, vatNumber: true, assignedArea: true } },
+            collectedBy: { select: { name: true } },
+            incomeCategory: { select: { name: true } }
+          },
+        });
+        const uniqueExtra = extraBonus.filter(b => !existingIds.has(b.id));
+        if (uniqueExtra.length > 0) {
+          recordsToMerge = [...vatRecords, ...uniqueExtra];
+        }
+      }
+    }
+
+    const mergedRecords = mergeVatBonusEntries(recordsToMerge);
+
+    return res.status(200).json({ success: true, data: mergedRecords });
   } catch (error) {
     console.error('[ACCOUNTING] getVatRegister error:', error);
     return res.status(500).json({ success: false, error: 'Failed to retrieve VAT register.' });

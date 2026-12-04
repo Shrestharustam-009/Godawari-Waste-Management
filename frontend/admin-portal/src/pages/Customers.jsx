@@ -1054,7 +1054,14 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
                   {profile.name?.charAt(0)}
                 </div>
                 <div>
-                  <h3 className="font-semibold text-slate-900 dark:text-white text-lg">{profile.name}</h3>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-semibold text-slate-900 dark:text-white text-lg">{profile.name}</h3>
+                    {profile.isActive === false && (
+                      <span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300 border border-red-200 dark:border-red-800">
+                        Inactive
+                      </span>
+                    )}
+                  </div>
                   <p className="text-sm text-slate-500 dark:text-slate-400">{profile.customerId} · {profile.assignedArea}</p>
                 </div>
               </div>
@@ -1375,6 +1382,7 @@ export default function Customers() {
   const [customers, setCustomers] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 15, totalCount: 0, totalPages: 0 });
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('active'); // 'active' | 'inactive' | 'all'
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -1394,11 +1402,11 @@ export default function Customers() {
   const [returnTx, setReturnTx] = useState({ isOpen: false, txId: null, reason: '' });
   const [returnLoading, setReturnLoading] = useState(false);
 
-  const fetchCustomers = useCallback(async (page = 1, search = '') => {
+  const fetchCustomers = useCallback(async (page = 1, search = '', status = 'active') => {
     setLoading(true);
     setError(null);
     try {
-      const params = { page, limit: pagination.limit };
+      const params = { page, limit: pagination.limit, status };
       if (search) params.search = search;
 
       const res = await api.get('/customers', { params });
@@ -1425,7 +1433,7 @@ export default function Customers() {
         setReturnTx({ isOpen: false, txId: null, reason: '' });
         // Refresh data
         if (selectedCustomerId) {
-          fetchCustomers(pagination.page, searchQuery);
+          fetchCustomers(pagination.page, searchQuery, statusFilter);
           // Normally we'd also refresh the active customer profile here, but closing the modal and re-opening is fine
           // Or we can just let them know it succeeded.
         }
@@ -1438,20 +1446,24 @@ export default function Customers() {
   };
 
   useEffect(() => {
-    fetchCustomers(1, searchQuery);
-  }, [searchQuery]);
+    fetchCustomers(1, searchQuery, statusFilter);
+  }, [searchQuery, statusFilter, fetchCustomers]);
 
   const handlePageChange = (newPage) => {
-    fetchCustomers(newPage, searchQuery);
+    fetchCustomers(newPage, searchQuery, statusFilter);
   };
 
   const handleAddSuccess = (newCustomer) => {
-    setCustomers((prev) => [newCustomer, ...prev]);
-    setPagination((prev) => ({ ...prev, totalCount: prev.totalCount + 1 }));
+    if (statusFilter === 'inactive') {
+      setStatusFilter('active');
+    } else {
+      setCustomers((prev) => [newCustomer, ...prev]);
+      setPagination((prev) => ({ ...prev, totalCount: prev.totalCount + 1 }));
+    }
   };
 
   const handleEditSuccess = (updatedCustomer) => {
-    setCustomers((prev) => prev.map((c) => (c.customerId === editingCustomer.customerId ? { ...c, ...updatedCustomer } : c)));
+    fetchCustomers(pagination.page, searchQuery, statusFilter);
     setSuccessToast('Customer updated successfully');
   };
 
@@ -1489,7 +1501,7 @@ export default function Customers() {
       </div>
 
       {/* Filter Bar */}
-      <div className="bg-white dark:bg-slate-800 transition-colors duration-200 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col sm:flex-row items-center gap-4">
+      <div className="bg-white dark:bg-slate-800 transition-colors duration-200 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center gap-4">
         <div className="relative flex-1 w-full">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
           <input
@@ -1500,8 +1512,32 @@ export default function Customers() {
             className="w-full bg-slate-50 dark:bg-slate-900/50 border border-slate-300 dark:border-slate-600 rounded-lg py-2.5 pl-10 pr-4 text-sm outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-colors"
           />
         </div>
-        <div className="text-xs text-slate-400 dark:text-slate-500 font-medium whitespace-nowrap">
-          Page {pagination.page} of {pagination.totalPages || 1}
+        <div className="flex items-center justify-between lg:justify-end gap-3">
+          <div className="inline-flex items-center bg-slate-100 dark:bg-slate-900/70 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
+            {[
+              { key: 'active', label: 'Active' },
+              { key: 'inactive', label: 'Inactive' },
+              { key: 'all', label: 'All' },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setStatusFilter(tab.key)}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+                  statusFilter === tab.key
+                    ? tab.key === 'inactive'
+                      ? 'bg-red-600 text-white shadow-sm'
+                      : 'bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-sm font-bold'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <div className="text-xs text-slate-400 dark:text-slate-500 font-medium whitespace-nowrap">
+            Page {pagination.page} of {pagination.totalPages || 1}
+          </div>
         </div>
       </div>
 
@@ -1548,9 +1584,18 @@ export default function Customers() {
                   const outstanding = Number(c.outstandingPayment);
                   const advance = Number(c.advanceBalance);
                   return (
-                    <tr key={c.customerId} className="hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-slate-900/50 transition-colors">
+                    <tr key={c.customerId} className={`hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors ${c.isActive === false ? 'bg-red-50/40 dark:bg-red-950/10' : 'dark:bg-slate-900/50'}`}>
                       <td className="px-6 py-4 font-mono text-xs text-slate-600 dark:text-slate-400">{c.customerId}</td>
-                      <td className="px-6 py-4 font-medium text-slate-900 dark:text-white">{c.name}</td>
+                      <td className="px-6 py-4 font-medium text-slate-900 dark:text-white">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span>{c.name}</span>
+                          {c.isActive === false && (
+                            <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300 border border-red-200 dark:border-red-800">
+                              Inactive
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{c.assignedArea}</td>
                       <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{c.phone || <span className="text-slate-300 italic">—</span>}</td>
                       <td className={`px-6 py-4 text-right font-semibold ${outstanding > 0 ? 'text-red-600' : 'text-slate-400 dark:text-slate-500'}`}>

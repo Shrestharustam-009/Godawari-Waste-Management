@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const prisma = require('../lib/prisma');
 const { createCustomerSchema } = require('../validators/customer.validator');
 const { runBillingCycle } = require('../workers/billing.worker');
+const { addToBlacklist, removeFromBlacklist } = require('../utils/blacklist');
 
 Decimal.set({ precision: 20, rounding: Decimal.ROUND_HALF_UP });
 
@@ -51,11 +52,20 @@ async function getAllCustomers(req, res) {
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
     const skip = (page - 1) * limit;
     const searchQuery = req.query.search?.trim();
+    const statusFilter = (req.query.status || 'active').toString().toLowerCase();
+    const isAdmin = req.user && req.user.role === 'ADMIN';
 
     const where = {
-      isActive: true,
       customerId: { not: 'MANUAL_ENTRY' }
     };
+
+    if (isAdmin && statusFilter === 'inactive') {
+      where.isActive = false;
+    } else if (isAdmin && statusFilter === 'all') {
+      // Include both active and inactive customers for Admin lookup
+    } else {
+      where.isActive = true;
+    }
 
     if (searchQuery) {
       where.OR = [
@@ -181,6 +191,12 @@ async function createCustomer(req, res) {
     });
 
     if (existing) {
+      if (!existing.isActive) {
+        return res.status(409).json({
+          success: false,
+          error: `Customer with ID '${customerId}' already exists as a DEACTIVATED account (${existing.name}). Switch to the 'Inactive' or 'All' filter in Customer Management to view or reactivate it.`,
+        });
+      }
       return res.status(409).json({
         success: false,
         error: `Customer with ID '${customerId}' already exists.`,
@@ -331,7 +347,7 @@ async function getCustomerProfile(req, res) {
       },
     });
 
-    if (!customer || !customer.isActive) {
+    if (!customer || (!customer.isActive && req.user?.role !== 'ADMIN')) {
       return res.status(404).json({
         success: false,
         error: `Customer '${customerId}' not found or has been deactivated.`,
@@ -344,6 +360,7 @@ async function getCustomerProfile(req, res) {
     const formatted = {
       customerId: customer.customerId,
       name: customer.name,
+      isActive: customer.isActive,
       phone: customer.phone,
       assignedArea: customer.assignedArea,
       vatNumber: customer.vatNumber,
@@ -509,6 +526,12 @@ async function updateCustomer(req, res) {
       where: { customerId },
       data: updateData,
     });
+
+    if (isActive === false) {
+      addToBlacklist('customer', updatedCustomer.customerId);
+    } else if (isActive === true) {
+      removeFromBlacklist('customer', updatedCustomer.customerId);
+    }
 
     // Check if this customer is eligible for immediate billing today (e.g. advance payment + billingCycleDay is today)
     try {
