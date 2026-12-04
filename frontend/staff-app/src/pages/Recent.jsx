@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Loader2, ArrowLeft, History, IndianRupee, Printer, Receipt } from 'lucide-react';
+import { Loader2, ArrowLeft, History, Printer, Receipt } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -174,7 +174,7 @@ export default function Recent() {
                     </span>
                   </div>
                   <span className="text-lg font-black text-emerald-600 flex items-center">
-                    <IndianRupee className="w-4 h-4 mr-0.5" />
+                    <span className="text-sm font-bold mr-1 leading-none">रु</span>
                     {formatCurrency(tx.amount)}
                   </span>
                 </div>

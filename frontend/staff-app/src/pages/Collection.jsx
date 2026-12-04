@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Loader2, IndianRupee, Printer, Calendar, Receipt } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Loader2, Printer, Calendar, Receipt } from 'lucide-react';
 import Swal from 'sweetalert2';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -227,7 +227,7 @@ export default function Collection() {
           <CheckCircle2 className="w-10 h-10 text-emerald-600" />
         </div>
         <h2 className="text-2xl font-bold text-slate-900 mb-2">Payment Successful!</h2>
-        <p className="text-slate-500 mb-8">Collected ₹{formatCurrency(Number(amount || 0) + Number(bonusFee || 0))} from {customer.name}</p>
+        <p className="text-slate-500 mb-8">Collected रु {formatCurrency(Number(amount || 0) + Number(bonusFee || 0))} from {customer.name}</p>
         
         <div className="w-full flex gap-3 mb-3">
           <button 
@@ -314,7 +314,7 @@ export default function Collection() {
           <div className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-100">
             <div className="bg-red-50 p-3 rounded-xl border border-red-100 col-span-2 sm:col-span-1">
               <p className="text-xs font-semibold text-red-600 mb-1">Total Debt</p>
-              <p className="text-lg font-black text-red-700">₹{formatCurrency(customer.outstandingPayment)}</p>
+              <p className="text-lg font-black text-red-700">रु {formatCurrency(customer.outstandingPayment)}</p>
               {Number(customer.outstandingPayment) > 0 && (customer.dueStartDate || customer.dueEndDate) && (
                 <div className="text-[10px] text-red-500 font-medium mt-0.5 leading-tight whitespace-nowrap">
                   {customer.dueStartDate ? formatDate(customer.dueStartDate) : 'N/A'} - {customer.dueEndDate ? formatDate(customer.dueEndDate) : 'N/A'}
@@ -323,7 +323,7 @@ export default function Collection() {
             </div>
             <div className="bg-emerald-50 p-3 rounded-xl border border-emerald-100 col-span-2 sm:col-span-1">
               <p className="text-xs font-semibold text-emerald-600 mb-1">Smart Wallet</p>
-              <p className="text-lg font-black text-emerald-700">₹{formatCurrency(customer.advanceBalance || 0)}</p>
+              <p className="text-lg font-black text-emerald-700">रु {formatCurrency(customer.advanceBalance || 0)}</p>
               {Number(customer.advanceBalance) > 0 && (customer.advanceStartDate || customer.advanceEndDate) && (
                 <div className="text-[10px] text-emerald-600 font-medium mt-0.5 leading-tight whitespace-nowrap">
                   {customer.advanceStartDate ? formatDate(customer.advanceStartDate) : 'N/A'} - {customer.advanceEndDate ? formatDate(customer.advanceEndDate) : 'N/A'}
@@ -335,11 +335,11 @@ export default function Collection() {
                 {Number(customer.increasedFee) > 0 ? 'Active Monthly Fee (Increased)' : 'Monthly Fee'}
               </p>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xl font-black text-blue-700">₹{formatCurrency(Number(customer.increasedFee) > 0 ? customer.increasedFee : customer.monthlyFee)}</p>
+                <p className="text-xl font-black text-blue-700">रु {formatCurrency(Number(customer.increasedFee) > 0 ? customer.increasedFee : customer.monthlyFee)}</p>
                 {Number(customer.increasedFee) > 0 && (
                   <div className="px-2.5 py-1.5 bg-blue-100/50 border border-blue-200 rounded-lg text-right flex-shrink-0">
                     <p className="text-[10px] font-bold text-blue-800 uppercase tracking-wide mb-0.5">Starting Monthly Fee (Original)</p>
-                    <p className="text-sm font-black text-slate-500 line-through decoration-slate-400">₹{formatCurrency(customer.monthlyFee)}</p>
+                    <p className="text-sm font-black text-slate-500 line-through decoration-slate-400">रु {formatCurrency(customer.monthlyFee)}</p>
                   </div>
                 )}
               </div>
@@ -355,7 +355,7 @@ export default function Collection() {
                 <div className={`p-3 rounded-xl border col-span-2 flex items-center justify-between gap-2 ${isPaidThisYear ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}`}>
                   <div>
                     <p className={`text-xs font-semibold mb-0.5 ${isPaidThisYear ? 'text-emerald-700' : 'text-amber-700'}`}>Festival Bonus</p>
-                    <p className={`text-lg font-black ${isPaidThisYear ? 'text-emerald-800' : 'text-amber-800'}`}>₹{formatCurrency(displayBonus)}</p>
+                    <p className={`text-lg font-black ${isPaidThisYear ? 'text-emerald-800' : 'text-amber-800'}`}>रु {formatCurrency(displayBonus)}</p>
                   </div>
                   <div className="text-right">
                     {isPaidThisYear ? (
@@ -386,7 +386,7 @@ export default function Collection() {
         {/* Payment Input */}
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4">
           <div className="flex justify-between items-center mb-3">
-            <label className="text-sm font-bold text-slate-700">Amount to Collect (₹)</label>
+            <label className="text-sm font-bold text-slate-700">Amount to Collect (रु)</label>
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-slate-500">Advance Payment</span>
               <button 
@@ -403,7 +403,7 @@ export default function Collection() {
             return (
               <div className="mb-3">
                 <label className="block text-xs font-semibold text-slate-500 mb-1">
-                  Quick Select Months (1–12 × ₹{formatCurrency(activeFee)})
+                  Quick Select Months (1–12 × रु {formatCurrency(activeFee)})
                 </label>
                 <select
                   value={selectedMonths}
@@ -421,7 +421,7 @@ export default function Collection() {
                   <option value="">Select Months (1 to 12)...</option>
                   {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                     <option key={m} value={m}>
-                      {m} {m === 1 ? 'Month' : 'Months'} — ₹{formatCurrency(m * activeFee)}
+                      {m} {m === 1 ? 'Month' : 'Months'} — रु {formatCurrency(m * activeFee)}
                     </option>
                   ))}
                 </select>
@@ -430,7 +430,7 @@ export default function Collection() {
           })()}
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-              <IndianRupee className="h-6 w-6 text-slate-400" />
+              <span className="text-xl font-bold text-slate-400 leading-none">रु</span>
             </div>
             <input 
               type="number" 
@@ -498,14 +498,14 @@ export default function Collection() {
                     onClick={() => setBonusFee(customer.festivalBonus)}
                     className="text-xs font-semibold text-amber-700 bg-amber-100 hover:bg-amber-200 px-2 py-0.5 rounded transition"
                   >
-                    Set ₹{customer.festivalBonus}
+                    Set रु {customer.festivalBonus}
                   </button>
                 )
               )}
             </div>
             {isPaidThisYear ? (
               <p className="text-xs text-emerald-600 font-medium mb-3">
-                Festival bonus (₹{formatCurrency(customer.festivalBonusPaidAmount || customer.festivalBonus)}) was already collected on {formatDate(customer.festivalBonusPaidAt)}.
+                Festival bonus (रु {formatCurrency(customer.festivalBonusPaidAmount || customer.festivalBonus)}) was already collected on {formatDate(customer.festivalBonusPaidAt)}.
               </p>
             ) : (
               <p className="text-xs text-slate-500 mb-3">Record any extra festival tips or bonuses collected.</p>
@@ -513,12 +513,12 @@ export default function Collection() {
             <div className="space-y-4">
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <IndianRupee className="h-5 w-5 text-slate-400" />
+                  <span className="text-base font-bold text-slate-400 leading-none">रु</span>
                 </div>
                 <input 
                   type="number" 
                   inputMode="decimal"
-                  placeholder={customer?.festivalBonus && Number(customer.festivalBonus) > 0 ? `Default: ₹${customer.festivalBonus}` : "0.00"}
+                  placeholder={customer?.festivalBonus && Number(customer.festivalBonus) > 0 ? `Default: रु ${customer.festivalBonus}` : "0.00"}
                   value={bonusFee}
                   onChange={(e) => setBonusFee(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 text-lg font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition-all"
@@ -566,12 +566,12 @@ export default function Collection() {
               {Number(bonusFee) > 0 && (
                 <div className="flex justify-between mb-2 text-amber-600">
                   <span className="font-medium">Bonus Fee</span>
-                  <span className="font-bold">₹{formatCurrency(bonusFee)}</span>
+                  <span className="font-bold">रु {formatCurrency(bonusFee)}</span>
                 </div>
               )}
               <div className="flex justify-between pt-2 mt-2 border-t border-slate-200">
                 <span className="text-slate-500 font-medium">Total Collected</span>
-                <span className="text-emerald-600 font-black text-lg">₹{formatCurrency(Number(amount) + Number(bonusFee || 0))}</span>
+                <span className="text-emerald-600 font-black text-lg">रु {formatCurrency(Number(amount) + Number(bonusFee || 0))}</span>
               </div>
             </div>
 

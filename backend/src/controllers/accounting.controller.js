@@ -9,6 +9,7 @@ const {
 } = require('../validators/accounting.validator');
 const { z } = require('zod');
 const { getIO } = require('../sockets/socketSetup');
+const { matchesBilingualQuery } = require('../utils/nepaliSearch');
 
 // Ensure proper rounding and precision for financial calculations
 Decimal.set({ precision: 20, rounding: Decimal.ROUND_HALF_UP });
@@ -800,18 +801,6 @@ async function getVatRegister(req, res) {
       }
     }
 
-    if (search && search.trim()) {
-      const term = search.trim();
-      const numId = parseInt(term.replace(/^REC-/i, ''));
-      where.OR = [
-        ...(isNaN(numId) ? [] : [{ id: numId }]),
-        { customer: { is: { name: { contains: term, mode: 'insensitive' } } } },
-        { customer: { is: { vatNumber: { contains: term, mode: 'insensitive' } } } },
-        { customer: { is: { customerId: { contains: term, mode: 'insensitive' } } } },
-        { irdReceiptNo: { contains: term, mode: 'insensitive' } }
-      ];
-    }
-
     const vatRecords = await prisma.incomeLedger.findMany({
       where,
       include: {
@@ -822,34 +811,25 @@ async function getVatRegister(req, res) {
       orderBy: { date: 'desc' }
     });
 
-    // When searching (e.g. by parent REC-ID), ensure any paired '_bonus' entry is also fetched for merging
-    let recordsToMerge = vatRecords;
-    if (search && search.trim() && vatRecords.length > 0) {
-      const existingIds = new Set(vatRecords.map(r => r.id));
-      const pairedKeys = vatRecords
-        .filter(r => r.idempotencyKey && !r.idempotencyKey.endsWith('_bonus'))
-        .map(r => `${r.idempotencyKey}_bonus`);
-      if (pairedKeys.length > 0) {
-        const extraBonus = await prisma.incomeLedger.findMany({
-          where: {
-            idempotencyKey: { in: pairedKeys },
-            vatAmount: { gt: 0 },
-            isDeleted: false,
-          },
-          include: {
-            customer: { select: { customerId: true, name: true, vatNumber: true, assignedArea: true } },
-            collectedBy: { select: { name: true } },
-            incomeCategory: { select: { name: true } }
-          },
-        });
-        const uniqueExtra = extraBonus.filter(b => !existingIds.has(b.id));
-        if (uniqueExtra.length > 0) {
-          recordsToMerge = [...vatRecords, ...uniqueExtra];
-        }
-      }
-    }
+    let mergedRecords = mergeVatBonusEntries(vatRecords);
 
-    const mergedRecords = mergeVatBonusEntries(recordsToMerge);
+    if (search && search.trim()) {
+      const term = search.trim();
+      mergedRecords = mergedRecords.filter((r) =>
+        matchesBilingualQuery(
+          [
+            String(r.id),
+            `REC-${r.id}`,
+            r.bonusReceiptId ? `REC-${r.bonusReceiptId}` : '',
+            r.customer?.name,
+            r.customer?.customerId,
+            r.customer?.vatNumber,
+            r.irdReceiptNo,
+          ],
+          term
+        )
+      );
+    }
 
     return res.status(200).json({ success: true, data: mergedRecords });
   } catch (error) {

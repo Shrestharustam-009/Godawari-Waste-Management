@@ -26,7 +26,7 @@ const StatCard = ({ title, value, icon: Icon, valueColor, isLive }) => (
     </div>
     <div className="mt-4">
       <p className={`text-3xl font-bold tracking-tight ${valueColor}`}>
-        ₹ {value}
+        रु {value}
       </p>
     </div>
     {/* Decorative background glow */}
@@ -233,7 +233,7 @@ export default function Dashboard() {
                       </div>
                       <div className="text-right">
                         <p className={`text-base font-bold ${isIncome ? 'text-green-600' : 'text-red-600'}`}>
-                          {isIncome ? '+' : '-'} ₹{Number(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          {isIncome ? '+' : '-'} रु {Number(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </p>
                       </div>
                     </div>

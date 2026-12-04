@@ -4,6 +4,7 @@ import { useSettings } from '../../context/SettingsContext';
 import { TrendingUp, Loader2, Plus, Tag, Search, Download, RotateCcw, Filter, User } from 'lucide-react';
 import DatePicker from '../../components/DatePicker';
 import { generateInvoiceHTML, generateSalesReturnHTML } from '../../lib/printTemplates';
+import { matchesBilingualQuery } from '../../lib/nepaliSearch';
 const formatCurrency = (val) => {
   return Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
@@ -111,7 +112,7 @@ function LogIncomeModal({ isOpen, onClose, onSuccess, categories }) {
         <form onSubmit={handleSubmit} className="p-6 space-y-4 bg-slate-50 dark:bg-slate-900/50">
           {error && <div className="text-red-600 text-sm bg-red-50 p-3 rounded-lg">{error}</div>}
           <div>
-            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Gross Amount (₹)</label>
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Gross Amount (रु)</label>
             <input type="number" step="0.01" required value={form.amount} onChange={e => setForm({...form, amount: e.target.value})} className={inputClass} />
           </div>
           <div>
@@ -290,35 +291,26 @@ export default function IncomeLedger() {
     return entries.filter(tx => {
       const matchType = filterType === 'ALL' ? true : tx.source === filterType;
       const matchStaff = staffFilter === 'ALL' ? true : String(tx.collectedById) === String(staffFilter);
-      const q = searchQuery.toLowerCase().trim();
+      const q = searchQuery.trim();
       if (!q) return matchType && matchStaff;
 
-      const recordIdStr = String(tx.id || '');
-      const recFormatted = `rec-${tx.id || ''}`.toLowerCase();
-      const returnRefFormatted = tx.returnRefId ? `rec-${tx.returnRefId}`.toLowerCase() : '';
-      const customerName = (tx.customer?.name || '').toLowerCase();
-      const customerId = (tx.customer?.customerId || '').toLowerCase();
-      const category = (tx.categoryName || '').toLowerCase();
-      const subCat = (tx.subCategory || '').toLowerCase();
-      const dateStr = formatDate(tx.date).toLowerCase();
-      const note = (tx.note || '').toLowerCase();
-      const reason = (tx.returnReason || '').toLowerCase();
-      const method = (tx.paymentMethod || '').toLowerCase();
-      const collector = (tx.collectedByName || '').toLowerCase();
-
-      const matchSearch = 
-        recordIdStr.includes(q) ||
-        recFormatted.includes(q) ||
-        returnRefFormatted.includes(q) ||
-        customerName.includes(q) ||
-        customerId.includes(q) ||
-        category.includes(q) ||
-        subCat.includes(q) ||
-        dateStr.includes(q) ||
-        note.includes(q) ||
-        reason.includes(q) ||
-        method.includes(q) ||
-        collector.includes(q);
+      const matchSearch = matchesBilingualQuery(
+        [
+          String(tx.id || ''),
+          `rec-${tx.id || ''}`,
+          tx.returnRefId ? `rec-${tx.returnRefId}` : '',
+          tx.customer?.name,
+          tx.customer?.customerId,
+          tx.categoryName,
+          tx.subCategory,
+          formatDate(tx.date),
+          tx.note,
+          tx.returnReason,
+          tx.paymentMethod,
+          tx.collectedByName,
+        ],
+        q
+      );
 
       return matchType && matchStaff && matchSearch;
     });
@@ -682,7 +674,7 @@ export default function IncomeLedger() {
               <div>
                 <h3 className="text-lg font-bold text-slate-900 dark:text-white">Issue Sales Return (Credit Note)</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Receipt: REC-{returnTx.tx?.id} • Amount: ₹{formatCurrency(returnTx.tx?.amount)}
+                  Receipt: REC-{returnTx.tx?.id} • Amount: रु {formatCurrency(returnTx.tx?.amount)}
                 </p>
               </div>
             </div>

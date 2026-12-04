@@ -3,8 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../App';
 import api from '../api/axios';
 import {
-  Loader2, LogOut, Wallet, AlertTriangle,
-  IndianRupee, Clock, CheckCircle2, XCircle,
+  Loader2, LogOut, Wallet, AlertTriangle, Clock, CheckCircle2, XCircle,
   CreditCard, Recycle, FileText, Download, KeyRound, MapPin, ArrowRight
 } from 'lucide-react';
 import invoiceHeaderImg from '../assets/invoice-header.png';

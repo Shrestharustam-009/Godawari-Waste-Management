@@ -48,7 +48,7 @@ export default function TaxesLiabilities() {
           <p className="text-slate-400 dark:text-slate-500 text-xs font-bold mb-2 uppercase tracking-wide flex items-center">
             <Calculator className="w-4 h-4 mr-2" /> Output VAT (13%)
           </p>
-          <p className="text-4xl font-extrabold text-white tracking-tight">₹{formatCurrency(statements.taxLiability?.totalOutputVat)}</p>
+          <p className="text-4xl font-extrabold text-white tracking-tight">रु {formatCurrency(statements.taxLiability?.totalOutputVat)}</p>
           <p className="text-slate-500 dark:text-slate-400 text-sm mt-3 border-t border-slate-800 pt-3">Collected from gross income</p>
         </div>
         
@@ -56,13 +56,13 @@ export default function TaxesLiabilities() {
           <p className="text-slate-400 dark:text-slate-500 text-xs font-bold mb-2 uppercase tracking-wide flex items-center">
             <Calculator className="w-4 h-4 mr-2" /> Input VAT
           </p>
-          <p className="text-4xl font-extrabold text-white tracking-tight">₹{formatCurrency(statements.taxLiability?.totalInputVat)}</p>
+          <p className="text-4xl font-extrabold text-white tracking-tight">रु {formatCurrency(statements.taxLiability?.totalInputVat)}</p>
           <p className="text-slate-500 dark:text-slate-400 text-sm mt-3 border-t border-slate-800 pt-3">Paid on deductible expenses</p>
         </div>
         
         <div className="bg-blue-950/30 p-6 rounded-xl border border-blue-900/50 relative overflow-hidden">
           <p className="text-blue-300 text-xs font-bold mb-2 uppercase tracking-wide relative z-10">Net VAT Payable</p>
-          <p className="text-4xl font-extrabold text-blue-400 tracking-tight relative z-10">₹{formatCurrency(statements.taxLiability?.netVatPayable)}</p>
+          <p className="text-4xl font-extrabold text-blue-400 tracking-tight relative z-10">रु {formatCurrency(statements.taxLiability?.netVatPayable)}</p>
           <p className="text-blue-400/60 text-sm mt-3 border-t border-blue-900/50 pt-3 relative z-10">Output VAT minus Input VAT</p>
           <div className="absolute -right-6 -bottom-6 w-32 h-32 rounded-full opacity-10 blur-2xl bg-blue-400" />
         </div>
@@ -72,7 +72,7 @@ export default function TaxesLiabilities() {
         <div className="p-6 border-b border-slate-800 bg-slate-900/50 flex justify-between items-center">
           <h3 className="text-lg font-bold text-white">TDS Liabilities Breakdown</h3>
           <span className="px-4 py-1.5 bg-orange-500/10 text-orange-400 font-bold rounded-lg border border-orange-500/20">
-            Total: ₹{formatCurrency(statements.taxLiability?.totalTdsPayable)}
+            Total: रु {formatCurrency(statements.taxLiability?.totalTdsPayable)}
           </span>
         </div>
         <div className="p-0 overflow-x-auto w-full">
@@ -81,24 +81,24 @@ export default function TaxesLiabilities() {
               <tr>
                 <th className="px-6 py-4 border-b border-slate-800">Tax Category</th>
                 <th className="px-6 py-4 border-b border-slate-800">Rate applied</th>
-                <th className="px-6 py-4 border-b border-slate-800 text-right">Withheld Amount (₹)</th>
+                <th className="px-6 py-4 border-b border-slate-800 text-right">Withheld Amount (रु)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800">
               <tr className="hover:bg-slate-800/50 transition-colors">
                 <td className="px-6 py-4 text-slate-300 font-medium">Supply of Goods (SST)</td>
                 <td className="px-6 py-4"><span className="px-2.5 py-1 bg-slate-800 text-slate-400 dark:text-slate-500 rounded text-xs font-bold">1.0%</span></td>
-                <td className="px-6 py-4 text-right font-bold text-white">₹{formatCurrency(tdsBreakdown.sst1)}</td>
+                <td className="px-6 py-4 text-right font-bold text-white">रु {formatCurrency(tdsBreakdown.sst1)}</td>
               </tr>
               <tr className="hover:bg-slate-800/50 transition-colors">
                 <td className="px-6 py-4 text-slate-300 font-medium">Services & Contracts</td>
                 <td className="px-6 py-4"><span className="px-2.5 py-1 bg-slate-800 text-slate-400 dark:text-slate-500 rounded text-xs font-bold">1.5%</span></td>
-                <td className="px-6 py-4 text-right font-bold text-white">₹{formatCurrency(tdsBreakdown.contract15)}</td>
+                <td className="px-6 py-4 text-right font-bold text-white">रु {formatCurrency(tdsBreakdown.contract15)}</td>
               </tr>
               <tr className="hover:bg-slate-800/50 transition-colors">
                 <td className="px-6 py-4 text-slate-300 font-medium">Rent & Lease</td>
                 <td className="px-6 py-4"><span className="px-2.5 py-1 bg-slate-800 text-slate-400 dark:text-slate-500 rounded text-xs font-bold">10.0%</span></td>
-                <td className="px-6 py-4 text-right font-bold text-white">₹{formatCurrency(tdsBreakdown.rent10)}</td>
+                <td className="px-6 py-4 text-right font-bold text-white">रु {formatCurrency(tdsBreakdown.rent10)}</td>
               </tr>
             </tbody>
           </table>

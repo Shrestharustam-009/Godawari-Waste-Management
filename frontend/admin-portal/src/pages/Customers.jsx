@@ -19,9 +19,7 @@ import {
   Phone,
   MapPin,
   Hash,
-  Lock,
-  IndianRupee,
-  KeyRound,
+  Lock,  KeyRound,
   CheckCircle2,
   Calendar,
   Download,
@@ -298,23 +296,23 @@ function AddCustomerModal({ isOpen, onClose, onSuccess }) {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Monthly Fee (₹)</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Monthly Fee (रु)</label>
               <div className="relative">
-                <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400 dark:text-slate-500 pointer-events-none leading-none">रु</span>
                 <input name="monthlyFee" value={form.monthlyFee} onChange={handleChange} placeholder="500.00" className={inputClass} />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Increased Fee (₹)</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Increased Fee (रु)</label>
               <div className="relative">
-                <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400 dark:text-slate-500 pointer-events-none leading-none">रु</span>
                 <input name="increasedFee" value={form.increasedFee} onChange={handleChange} placeholder="Optional" className={inputClass} />
               </div>
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Festival Bonus (Optional)</label>
               <div className="relative">
-                <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400 dark:text-slate-500 pointer-events-none leading-none">रु</span>
                 <input name="festivalBonus" value={form.festivalBonus} onChange={handleChange} placeholder="Optional (e.g. 100.00)" className={inputClass} />
               </div>
             </div>
@@ -341,16 +339,16 @@ function AddCustomerModal({ isOpen, onClose, onSuccess }) {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Starting Debt (₹)</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Starting Debt (रु)</label>
               <div className="relative">
-                <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400 dark:text-slate-500 pointer-events-none leading-none">रु</span>
                 <input type="number" step="0.01" name="outstandingPayment" value={form.outstandingPayment} onChange={handleChange} placeholder="0.00" className={inputClass} />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Advance Payment (₹)</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Advance Payment (रु)</label>
               <div className="relative">
-                <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400 dark:text-slate-500 pointer-events-none leading-none">रु</span>
                 <input type="number" step="0.01" name="advanceBalance" value={form.advanceBalance} onChange={handleChange} placeholder="0.00" className={inputClass} />
               </div>
             </div>
@@ -382,7 +380,7 @@ function AddCustomerModal({ isOpen, onClose, onSuccess }) {
               if (!debtCalc) return null;
               return (
                 <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                  Auto-calculated Starting Debt: {debtCalc.totalMonths} month(s) × ₹{debtCalc.activeFee} = ₹{debtCalc.totalAmount}
+                  Auto-calculated Starting Debt: {debtCalc.totalMonths} month(s) × रु {debtCalc.activeFee} = रु {debtCalc.totalAmount}
                 </p>
               );
             })()}
@@ -601,23 +599,23 @@ function EditCustomerModal({ isOpen, onClose, customer, onSuccess }) {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Monthly Fee (₹) [Original]</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Monthly Fee (रु) [Original]</label>
               <div className="relative">
-                <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400 dark:text-slate-500 pointer-events-none leading-none">रु</span>
                 <input name="monthlyFee" value={form.monthlyFee} onChange={handleChange} required className={inputClass} />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Increased Fee (₹)</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Increased Fee (रु)</label>
               <div className="relative">
-                <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400 dark:text-slate-500 pointer-events-none leading-none">रु</span>
                 <input name="increasedFee" value={form.increasedFee} onChange={handleChange} placeholder="Optional" className={inputClass} />
               </div>
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Festival Bonus (Optional)</label>
               <div className="relative">
-                <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400 dark:text-slate-500 pointer-events-none leading-none">रु</span>
                 <input name="festivalBonus" value={form.festivalBonus} onChange={handleChange} placeholder="Optional (e.g. 100.00)" className={inputClass} />
               </div>
             </div>
@@ -631,16 +629,16 @@ function EditCustomerModal({ isOpen, onClose, customer, onSuccess }) {
 
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Starting Debt (₹)</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Starting Debt (रु)</label>
               <div className="relative">
-                <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400 dark:text-slate-500 pointer-events-none leading-none">रु</span>
                 <input type="number" step="0.01" name="outstandingPayment" value={form.outstandingPayment} onChange={handleChange} required className={inputClass} />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Advance Payment (₹)</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Advance Payment (रु)</label>
               <div className="relative">
-                <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400 dark:text-slate-500 pointer-events-none leading-none">रु</span>
                 <input type="number" step="0.01" name="advanceBalance" value={form.advanceBalance} onChange={handleChange} placeholder="0.00" className={inputClass} />
               </div>
             </div>
@@ -679,14 +677,14 @@ function EditCustomerModal({ isOpen, onClose, customer, onSuccess }) {
               if (!debtCalc) return null;
               return (
                 <div className="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                  <span>Auto-calculated Starting Debt: {debtCalc.totalMonths} month(s) × ₹{debtCalc.activeFee} = ₹{debtCalc.totalAmount}</span>
+                  <span>Auto-calculated Starting Debt: {debtCalc.totalMonths} month(s) × रु {debtCalc.activeFee} = रु {debtCalc.totalAmount}</span>
                   {Number(form.outstandingPayment) !== Number(debtCalc.totalAmount) && (
                     <button
                       type="button"
                       onClick={() => setForm(prev => ({ ...prev, outstandingPayment: debtCalc.totalAmount }))}
                       className="underline hover:text-emerald-700 dark:hover:text-emerald-300 ml-2"
                     >
-                      Apply ₹{debtCalc.totalAmount}
+                      Apply रु {debtCalc.totalAmount}
                     </button>
                   )}
                 </div>
@@ -851,7 +849,7 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
   const handleExportCSV = () => {
     if (!filteredTransactions || filteredTransactions.length === 0) return;
 
-    const headers = ['Transaction ID', 'Method', 'Source', 'Collected By', 'Date', 'VAT Amount (INR)', 'Amount (INR)', 'Cleared Debt (INR)', 'Smart Wallet (INR)', 'Note'];
+    const headers = ['Transaction ID', 'Method', 'Source', 'Collected By', 'Date', 'VAT Amount (NPR)', 'Amount (NPR)', 'Cleared Debt (NPR)', 'Smart Wallet (NPR)', 'Note'];
     const rows = filteredTransactions.map(tx => [
       tx.id || 'N/A',
       tx.paymentMethod,
@@ -867,8 +865,8 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
 
     const csvContent = [
       `Customer Statement for ${profile.name} (${profile.customerId})`,
-      `Outstanding Due,₹${profile.outstandingPayment}`,
-      `Smart Wallet Balance,₹${profile.advanceBalance || 0}`,
+      `Outstanding Due,रु ${profile.outstandingPayment}`,
+      `Smart Wallet Balance,रु ${profile.advanceBalance || 0}`,
       [], // Empty spacer row
       headers.join(','),
       ...rows.map(row => row.map(val => `"${String(val).replace(/"/g, '""')}"`).join(','))
@@ -902,7 +900,7 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
             <td style="padding: 12px; font-size: 13px; color: #475569; font-family: monospace;">#${tx.id || 'N/A'}</td>
             <td style="padding: 12px; font-size: 13px; color: #475569;">${tx.description || 'System Billing - Monthly Fee'}</td>
             <td style="padding: 12px; font-size: 13px; color: #64748b;">System</td>
-            <td style="padding: 12px; font-size: 13px; font-weight: bold; text-align: right; color: #dc2626;">-₹${Number(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+            <td style="padding: 12px; font-size: 13px; font-weight: bold; text-align: right; color: #dc2626;">-रु ${Number(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
           </tr>
         `;
       }
@@ -915,13 +913,13 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
           <td style="padding: 12px; font-size: 13px; color: #475569;">${tx.paymentMethod} · ${tx.source}</td>
           <td style="padding: 12px; font-size: 13px; color: #64748b;">${tx.collectedBy}</td>
           <td style="padding: 12px; text-align: right;">
-            <div style="font-size: 11px; color: #64748b; margin-bottom: 2px;">Subtotal: ₹${(Number(tx.amount) - Number(tx.vatAmount)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
-            <div style="font-size: 11px; color: #64748b; margin-bottom: 4px;">VAT (13%): ₹${Number(tx.vatAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
-            <div style="font-size: 13px; font-weight: bold; color: #16a34a; border-top: 1px dashed #cbd5e1; padding-top: 4px; margin-bottom: 4px;">Total: +₹${Number(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+            <div style="font-size: 11px; color: #64748b; margin-bottom: 2px;">Subtotal: रु ${(Number(tx.amount) - Number(tx.vatAmount)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+            <div style="font-size: 11px; color: #64748b; margin-bottom: 4px;">VAT (13%): रु ${Number(tx.vatAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+            <div style="font-size: 13px; font-weight: bold; color: #16a34a; border-top: 1px dashed #cbd5e1; padding-top: 4px; margin-bottom: 4px;">Total: +रु ${Number(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
             ${Number(tx.clearedDebtAmount) > 0 || Number(tx.addedToAdvanceAmount) > 0 ? `
               <div style="border-top: 1px solid #e2e8f0; padding-top: 4px;">
-                ${Number(tx.clearedDebtAmount) > 0 ? `<div style="font-size: 10px; color: #64748b;">To Debt: ₹${Number(tx.clearedDebtAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>` : ''}
-                ${Number(tx.addedToAdvanceAmount) > 0 ? `<div style="font-size: 10px; color: #3b82f6;">To Wallet: ₹${Number(tx.addedToAdvanceAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>` : ''}
+                ${Number(tx.clearedDebtAmount) > 0 ? `<div style="font-size: 10px; color: #64748b;">To Debt: रु ${Number(tx.clearedDebtAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>` : ''}
+                ${Number(tx.addedToAdvanceAmount) > 0 ? `<div style="font-size: 10px; color: #3b82f6;">To Wallet: रु ${Number(tx.addedToAdvanceAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>` : ''}
               </div>
             ` : ''}
           </td>
@@ -964,12 +962,12 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
           <div class="meta-box">
             <div>
               <span style="font-size: 12px; color: #64748b; font-weight: bold;">Outstanding Balance</span>
-              <h2 style="margin: 4px 0 0 0; color: #dc2626;">₹${Number(profile.outstandingPayment).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</h2>
+              <h2 style="margin: 4px 0 0 0; color: #dc2626;">रु ${Number(profile.outstandingPayment).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</h2>
               ${Number(profile.outstandingPayment) > 0 && profile.dueStartDate && profile.dueEndDate ? `<p style="margin: 4px 0 0 0; font-size: 11px; color: #64748b;">${formatDate(profile.dueStartDate)} — ${formatDate(profile.dueEndDate)}</p>` : ''}
             </div>
             <div style="text-align: right;">
               <span style="font-size: 12px; color: #64748b; font-weight: bold;">Smart Wallet Balance</span>
-              <h2 style="margin: 4px 0 0 0; color: #16a34a;">₹${Number(profile.advanceBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</h2>
+              <h2 style="margin: 4px 0 0 0; color: #16a34a;">रु ${Number(profile.advanceBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</h2>
               ${Number(profile.advanceBalance) > 0 && profile.advanceStartDate && profile.advanceEndDate ? `<p style="margin: 4px 0 0 0; font-size: 11px; color: #64748b;">${formatDate(profile.advanceStartDate)} — ${formatDate(profile.advanceEndDate)}</p>` : ''}
             </div>
           </div>
@@ -991,19 +989,19 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
               <tfoot style="background: #f8fafc; border-top: 2px solid #e2e8f0;">
                 <tr>
                   <td colspan="4" style="padding: 12px; text-align: right; font-weight: bold; color: #475569;">Total Billed (Charges):</td>
-                  <td style="padding: 12px; text-align: right; font-weight: bold; color: #dc2626;">-₹${totalCharges.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                  <td style="padding: 12px; text-align: right; font-weight: bold; color: #dc2626;">-रु ${totalCharges.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                 </tr>
                 <tr>
                   <td colspan="4" style="padding: 12px; text-align: right; font-weight: bold; color: #475569;">Subtotal (from Payments):</td>
-                  <td style="padding: 12px; text-align: right; font-weight: bold; color: #1e293b;">+₹${(totalPayments - totalVat).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                  <td style="padding: 12px; text-align: right; font-weight: bold; color: #1e293b;">+रु ${(totalPayments - totalVat).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                 </tr>
                 <tr>
                   <td colspan="4" style="padding: 12px; text-align: right; font-weight: bold; color: #475569;">VAT (13%):</td>
-                  <td style="padding: 12px; text-align: right; font-weight: bold; color: #1e293b;">+₹${totalVat.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                  <td style="padding: 12px; text-align: right; font-weight: bold; color: #1e293b;">+रु ${totalVat.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                 </tr>
                 <tr>
                   <td colspan="4" style="padding: 12px; text-align: right; font-weight: bold; color: #0f172a; font-size: 14px;">Total Amount Received:</td>
-                  <td style="padding: 12px; text-align: right; font-weight: bold; color: #16a34a; font-size: 14px;">+₹${totalPayments.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                  <td style="padding: 12px; text-align: right; font-weight: bold; color: #16a34a; font-size: 14px;">+रु ${totalPayments.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                 </tr>
               </tfoot>
             ` : ''}
@@ -1078,7 +1076,7 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
                 )}
                 <div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Monthly Fee (Original)</p>
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white">₹ {Number(profile.monthlyFee || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">रु {Number(profile.monthlyFee || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
                 </div>
                 {(() => {
                   const isBS = settings?.calendarType !== 'AD';
@@ -1093,7 +1091,7 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
                       <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Festival Bonus</p>
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold text-amber-600 dark:text-amber-400">
-                          ₹ {displayAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                          रु {displayAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                         </p>
                         {isPaidThisYear ? (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
@@ -1116,7 +1114,7 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
                 {profile.increasedFee && Number(profile.increasedFee) > 0 && (
                 <div>
                   <p className="text-xs text-brand-600 dark:text-brand-400 uppercase tracking-wider mb-1">Active Fee (Increased)</p>
-                  <p className="text-sm font-bold text-brand-700 dark:text-brand-300">₹ {Number(profile.increasedFee).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
+                  <p className="text-sm font-bold text-brand-700 dark:text-brand-300">रु {Number(profile.increasedFee).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
                 </div>
                 )}
                 <div>
@@ -1156,7 +1154,7 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
               <div className="bg-white dark:bg-slate-800 transition-colors duration-200 rounded-xl p-4 border border-slate-200 dark:border-slate-700">
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Outstanding Due</p>
                 <p className={`text-2xl font-bold ${Number(profile.outstandingPayment) > 0 ? 'text-red-600' : 'text-slate-400 dark:text-slate-500'}`}>
-                  ₹{Number(profile.outstandingPayment).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  रु {Number(profile.outstandingPayment).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </p>
                 {Number(profile.outstandingPayment) > 0 && (profile.dueStartDate || profile.dueEndDate) && (
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">
@@ -1167,7 +1165,7 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
               <div className="bg-white dark:bg-slate-800 transition-colors duration-200 rounded-xl p-4 border border-slate-200 dark:border-slate-700">
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Smart Wallet</p>
                 <p className={`text-2xl font-bold ${Number(profile.advanceBalance) > 0 ? 'text-green-600' : 'text-slate-400 dark:text-slate-500'}`}>
-                  ₹{Number(profile.advanceBalance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  रु {Number(profile.advanceBalance).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </p>
                 {Number(profile.advanceBalance) > 0 && (profile.advanceStartDate || profile.advanceEndDate) && (
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium">
@@ -1285,7 +1283,7 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
                             </div>
                             <div className="text-right shrink-0">
                               <p className="text-sm font-bold text-orange-600">
-                                -₹{Number(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                                -रु {Number(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                               </p>
                             </div>
                           </div>
@@ -1328,18 +1326,18 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
                           </div>
                           <div className="text-right">
                             <p className="text-sm font-bold text-green-600">
-                              +₹{Number(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                              +रु {Number(tx.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                             </p>
                             <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
-                              VAT: ₹{Number(tx.vatAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                              VAT: रु {Number(tx.vatAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                             </p>
                             {(Number(tx.clearedDebtAmount) > 0 || Number(tx.addedToAdvanceAmount) > 0) && (
                               <div className="mt-1 pt-1 border-t border-slate-200 dark:border-slate-700/50 flex flex-col gap-0.5">
                                 {Number(tx.clearedDebtAmount) > 0 && (
-                                  <p className="text-[10px] text-slate-500 font-medium">To Debt: ₹{Number(tx.clearedDebtAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
+                                  <p className="text-[10px] text-slate-500 font-medium">To Debt: रु {Number(tx.clearedDebtAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
                                 )}
                                 {Number(tx.addedToAdvanceAmount) > 0 && (
-                                  <p className="text-[10px] text-blue-500 font-medium">To Wallet: ₹{Number(tx.addedToAdvanceAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
+                                  <p className="text-[10px] text-blue-500 font-medium">To Wallet: रु {Number(tx.addedToAdvanceAmount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</p>
                                 )}
                               </div>
                             )}
@@ -1599,11 +1597,11 @@ export default function Customers() {
                       <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{c.assignedArea}</td>
                       <td className="px-6 py-4 text-slate-600 dark:text-slate-400">{c.phone || <span className="text-slate-300 italic">—</span>}</td>
                       <td className={`px-6 py-4 text-right font-semibold ${outstanding > 0 ? 'text-red-600' : 'text-slate-400 dark:text-slate-500'}`}>
-                        ₹{outstanding.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        रु {outstanding.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
 
                       </td>
                       <td className={`px-6 py-4 text-right font-semibold ${advance > 0 ? 'text-green-600' : 'text-slate-400 dark:text-slate-500'}`}>
-                        ₹{advance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        रु {advance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                       </td>
                       <td className="px-6 py-4 text-center">
                         <div className="flex items-center justify-center gap-2">

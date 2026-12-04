@@ -124,7 +124,7 @@ function LogSalaryModal({ isOpen, onClose, onSuccess, customDeductions }) {
           </div>
 
           <div>
-            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Basic Pay (₹)</label>
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Basic Pay (रु)</label>
             <input type="number" step="0.01" required value={form.basicPay} onChange={e => setForm({...form, basicPay: e.target.value})} className={inputClass} />
           </div>
 
@@ -148,7 +148,7 @@ function LogSalaryModal({ isOpen, onClose, onSuccess, customDeductions }) {
           )}
 
           <div>
-            <label className="block text-sm font-bold text-slate-900 dark:text-white mb-1.5">Calculated Net Pay (₹)</label>
+            <label className="block text-sm font-bold text-slate-900 dark:text-white mb-1.5">Calculated Net Pay (रु)</label>
             <input type="text" value={formatCurrency(calculateNet())} readOnly className={`${inputClass} bg-slate-200 font-bold text-slate-900 dark:text-white`} />
           </div>
 
@@ -361,14 +361,14 @@ export default function StaffSalary() {
                         <div className="text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider">{tx.role}</div>
                       </td>
                       <td className="px-6 py-4 text-right font-medium text-slate-600 dark:text-slate-400">
-                        ₹{formatCurrency(tx.basicPay)}
+                        रु {formatCurrency(tx.basicPay)}
                       </td>
                       {dynamicDeductionNames.map(name => (
                         <td key={name} className="px-6 py-4 text-right font-medium text-red-600">
-                          -₹{formatCurrency(dedMap[name] || '0')}
+                          -रु {formatCurrency(dedMap[name] || '0')}
                         </td>
                       ))}
-                      <td className="px-6 py-4 text-right font-bold text-slate-900 dark:text-white text-base">₹{formatCurrency(tx.netPay)}</td>
+                      <td className="px-6 py-4 text-right font-bold text-slate-900 dark:text-white text-base">रु {formatCurrency(tx.netPay)}</td>
                     </tr>
                   );
                 })

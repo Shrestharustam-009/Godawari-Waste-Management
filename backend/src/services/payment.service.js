@@ -263,12 +263,12 @@ async function processFieldPayment({
     } else if (isAdvancePayment) {
       // ┌─────────────────────────────────────────────────────────────┐
       // │ ADVANCE ROUTE: Payment > Outstanding AND client opted in    │
-      // │ 1. Wipe the outstanding balance to ₹0.00                   │
+      // │ 1. Wipe the outstanding balance to रु 0.00                   │
       // │ 2. Credit the excess to the Smart Wallet (advanceBalance)  │
       // │                                                             │
-      // │ Example: Outstanding = ₹300, Payment = ₹500                │
-      // │   → Outstanding becomes ₹0.00                              │
-      // │   → Advance wallet gets +₹200.00                           │
+      // │ Example: Outstanding = रु 300, Payment = रु 500                │
+      // │   → Outstanding becomes रु 0.00                              │
+      // │   → Advance wallet gets +रु 200.00                           │
       // └─────────────────────────────────────────────────────────────┘
       const excess = grossAmount.minus(previousOutstanding);
       newOutstanding = new Decimal('0.00');
@@ -285,9 +285,9 @@ async function processFieldPayment({
       // └─────────────────────────────────────────────────────────────┘
       throw Object.assign(
         new Error(
-          `Payment of ₹${grossAmount.toFixed(2)} exceeds outstanding balance of ` +
-          `₹${previousOutstanding.toFixed(2)}. Set isAdvancePayment=true to credit ` +
-          `the excess ₹${grossAmount.minus(previousOutstanding).toFixed(2)} to the Smart Wallet.`
+          `Payment of रु ${grossAmount.toFixed(2)} exceeds outstanding balance of ` +
+          `रु ${previousOutstanding.toFixed(2)}. Set isAdvancePayment=true to credit ` +
+          `the excess रु ${grossAmount.minus(previousOutstanding).toFixed(2)} to the Smart Wallet.`
         ),
         {
           code: 'OVERPAYMENT_NOT_ALLOWED',
@@ -561,7 +561,7 @@ async function processManualIncome({
     } else {
       throw Object.assign(
         new Error(
-          `Payment of ₹${grossAmount.toFixed(2)} exceeds outstanding ₹${previousOutstanding.toFixed(2)}. ` +
+          `Payment of रु ${grossAmount.toFixed(2)} exceeds outstanding रु ${previousOutstanding.toFixed(2)}. ` +
           `Set isAdvancePayment=true to credit excess to Smart Wallet.`
         ),
         { code: 'OVERPAYMENT_NOT_ALLOWED' }

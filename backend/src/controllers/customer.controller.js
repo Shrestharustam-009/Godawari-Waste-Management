@@ -13,6 +13,7 @@ const prisma = require('../lib/prisma');
 const { createCustomerSchema } = require('../validators/customer.validator');
 const { runBillingCycle } = require('../workers/billing.worker');
 const { addToBlacklist, removeFromBlacklist } = require('../utils/blacklist');
+const { matchesBilingualQuery } = require('../utils/nepaliSearch');
 
 Decimal.set({ precision: 20, rounding: Decimal.ROUND_HALF_UP });
 
@@ -67,73 +68,86 @@ async function getAllCustomers(req, res) {
       where.isActive = true;
     }
 
-    if (searchQuery) {
-      where.OR = [
-        {
-          customerId: {
-            contains: searchQuery,
-            mode: 'insensitive',
-          },
+    const customerSelect = {
+      customerId: true,
+      name: true,
+      phone: true,
+      assignedArea: true,
+      vatNumber: true,
+      billingCycleDay: true,
+      monthlyFee: true,
+      increasedFee: true,
+      festivalBonus: true,
+      outstandingPayment: true,
+      advanceBalance: true,
+      isActive: true,
+      createdAt: true,
+      debtStartDate: true,
+      dueStartDate: true,
+      dueEndDate: true,
+      advanceStartDate: true,
+      advanceEndDate: true,
+      incomeEntries: {
+        where: {
+          isDeleted: false,
+          incomeCategory: { name: 'Festival Bonus Fee' },
         },
-        {
-          name: {
-            contains: searchQuery,
-            mode: 'insensitive',
-          },
+        orderBy: { date: 'desc' },
+        select: {
+          id: true,
+          date: true,
+          amount: true,
+          isSalesReturn: true,
+          returnRefId: true,
+          incomeCategory: { select: { name: true } },
         },
-        {
-          phone: {
-            contains: searchQuery,
-            mode: 'insensitive',
-          },
-        },
-      ];
-    }
+      },
+    };
 
-    const [customers, totalCount] = await Promise.all([
-      prisma.customer.findMany({
+    let customers;
+    let totalCount;
+
+    if (searchQuery) {
+      const candidates = await prisma.customer.findMany({
         where,
-        skip,
-        take: limit,
         orderBy: { createdAt: 'desc' },
         select: {
           customerId: true,
           name: true,
           phone: true,
           assignedArea: true,
-          vatNumber: true,
-          billingCycleDay: true,
-          monthlyFee: true,
-          increasedFee: true,
-          festivalBonus: true,
-          outstandingPayment: true,
-          advanceBalance: true,
-          isActive: true,
-          createdAt: true,
-          debtStartDate: true,
-          dueStartDate: true,
-          dueEndDate: true,
-          advanceStartDate: true,
-          advanceEndDate: true,
-          incomeEntries: {
-            where: {
-              isDeleted: false,
-              incomeCategory: { name: 'Festival Bonus Fee' },
-            },
-            orderBy: { date: 'desc' },
-            select: {
-              id: true,
-              date: true,
-              amount: true,
-              isSalesReturn: true,
-              returnRefId: true,
-              incomeCategory: { select: { name: true } },
-            },
-          },
         },
-      }),
-      prisma.customer.count({ where }),
-    ]);
+      });
+
+      const matchedIds = candidates
+        .filter((c) => matchesBilingualQuery([c.customerId, c.name, c.phone, c.assignedArea], searchQuery))
+        .map((c) => c.customerId);
+
+      totalCount = matchedIds.length;
+      const pageIds = matchedIds.slice(skip, skip + limit);
+
+      if (pageIds.length > 0) {
+        const fetched = await prisma.customer.findMany({
+          where: { customerId: { in: pageIds } },
+          select: customerSelect,
+        });
+        const orderMap = new Map(pageIds.map((id, idx) => [id, idx]));
+        customers = fetched.sort((a, b) => (orderMap.get(a.customerId) ?? 0) - (orderMap.get(b.customerId) ?? 0));
+      } else {
+        customers = [];
+      }
+    } else {
+      [customers, totalCount] = await Promise.all([
+        prisma.customer.findMany({
+          where,
+          skip,
+          take: limit,
+          orderBy: { createdAt: 'desc' },
+          select: customerSelect,
+        }),
+        prisma.customer.count({ where }),
+      ]);
+    }
 
     const formatted = customers.map((c) => {
       const { incomeEntries, ...rest } = c;

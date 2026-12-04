@@ -51,7 +51,7 @@ async function runDebtHunter() {
     const notifications = customersInDebt.map(customer => ({
       type: 'DEBT_WARNING_15_DAY',
       recipientId: 'SYSTEM', // Alerts go to the Admin system dashboard
-      message: `Customer ${customer.name} (${customer.customerId}) has had an outstanding balance of ₹${customer.outstandingPayment.toString()} for 15 days.`,
+      message: `Customer ${customer.name} (${customer.customerId}) has had an outstanding balance of रु ${customer.outstandingPayment.toString()} for 15 days.`,
       metadata: {
         customerId: customer.customerId,
         name: customer.name,

@@ -141,9 +141,9 @@ export default function Search() {
                     <span className="text-xs font-semibold text-slate-500">{customer.assignedArea}</span>
                     <div className="text-right">
                       {Number(customer.outstandingPayment) > 0 ? (
-                        <span className="text-sm font-bold text-red-600">Debt: ₹{formatCurrency(customer.outstandingPayment)}</span>
+                        <span className="text-sm font-bold text-red-600">Debt: रु {formatCurrency(customer.outstandingPayment)}</span>
                       ) : Number(customer.advanceBalance) > 0 ? (
-                        <span className="text-sm font-bold text-emerald-600">Advance: ₹{formatCurrency(customer.advanceBalance)}</span>
+                        <span className="text-sm font-bold text-emerald-600">Advance: रु {formatCurrency(customer.advanceBalance)}</span>
                       ) : (
                         <span className="text-sm font-bold text-slate-400">Settled</span>
                       )}

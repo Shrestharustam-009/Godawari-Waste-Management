@@ -49,7 +49,7 @@ const collectPaymentSchema = z.object({
           return false;
         }
       },
-      { message: 'Amount must be between ₹0.00 and ₹99,999,999.99.' }
+      { message: 'Amount must be between रु 0.00 and रु 99,999,999.99.' }
     ),
 
   paymentMethod: z
@@ -152,7 +152,7 @@ const manualIncomeSchema = z.object({
           return false;
         }
       },
-      { message: 'Amount must be between ₹0.00 and ₹99,999,999.99.' }
+      { message: 'Amount must be between रु 0.00 and रु 99,999,999.99.' }
     ),
 
   paymentMethod: z

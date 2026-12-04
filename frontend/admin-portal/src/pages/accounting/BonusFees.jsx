@@ -92,9 +92,9 @@ export default function BonusFees() {
           <div>
             <p className="text-xs font-bold text-amber-600 uppercase tracking-wider mb-1">Total Bonus Collected</p>
             <div className="flex flex-col gap-0.5">
-              <span className="text-sm font-semibold text-slate-600 dark:text-slate-400">Base: ₹ {formatCurrency(totalBaseAmount)}</span>
-              <span className="text-sm font-semibold text-slate-600 dark:text-slate-400">VAT (13%): ₹ {formatCurrency(totalVatAmount)}</span>
-              <span className="text-lg font-black text-slate-900 dark:text-white border-t border-amber-200 pt-0.5 mt-0.5">Total: ₹ {formatCurrency(totalBonusAmount)}</span>
+              <span className="text-sm font-semibold text-slate-600 dark:text-slate-400">Base: रु {formatCurrency(totalBaseAmount)}</span>
+              <span className="text-sm font-semibold text-slate-600 dark:text-slate-400">VAT (13%): रु {formatCurrency(totalVatAmount)}</span>
+              <span className="text-lg font-black text-slate-900 dark:text-white border-t border-amber-200 pt-0.5 mt-0.5">Total: रु {formatCurrency(totalBonusAmount)}</span>
             </div>
           </div>
         </div>
@@ -159,9 +159,9 @@ export default function BonusFees() {
                       <div className="text-xs text-slate-500 dark:text-slate-400">{fee.customerId}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Base: ₹ {formatCurrency(Number(fee.amount) / 1.13)}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">VAT (13%): ₹ {formatCurrency(Number(fee.amount) - (Number(fee.amount) / 1.13))}</div>
-                      <div className="font-bold text-amber-600 border-t border-slate-200 dark:border-slate-700 pt-1">Total: ₹ {formatCurrency(fee.amount)}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mb-0.5">Base: रु {formatCurrency(Number(fee.amount) / 1.13)}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">VAT (13%): रु {formatCurrency(Number(fee.amount) - (Number(fee.amount) / 1.13))}</div>
+                      <div className="font-bold text-amber-600 border-t border-slate-200 dark:border-slate-700 pt-1">Total: रु {formatCurrency(fee.amount)}</div>
                     </td>
                     <td className="px-6 py-4 text-slate-600 dark:text-slate-400 max-w-xs truncate" title={fee.remark}>
                       {fee.remark}

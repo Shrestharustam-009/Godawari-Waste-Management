@@ -79,7 +79,7 @@ const createCustomerSchema = z.object({
           return false;
         }
       },
-      { message: 'Monthly fee must be between ₹0.00 and ₹99,999,999.99.' }
+      { message: 'Monthly fee must be between रु 0.00 and रु 99,999,999.99.' }
     )
     .optional()
     .default('500.00'),
@@ -100,7 +100,7 @@ const createCustomerSchema = z.object({
             return false;
           }
         },
-        { message: 'Festival bonus must be between ₹0.00 and ₹99,999,999.99.' }
+        { message: 'Festival bonus must be between रु 0.00 and रु 99,999,999.99.' }
       )
       .optional()
       .default('0.00')
@@ -123,7 +123,7 @@ const createCustomerSchema = z.object({
             return false;
           }
         },
-        { message: 'Increased fee must be between ₹0.00 and ₹99,999,999.99.' }
+        { message: 'Increased fee must be between रु 0.00 and रु 99,999,999.99.' }
       )
       .optional()
       .nullable()
@@ -144,7 +144,7 @@ const createCustomerSchema = z.object({
           return false;
         }
       },
-      { message: 'Outstanding payment must be between ₹0.00 and ₹99,999,999.99.' }
+      { message: 'Outstanding payment must be between रु 0.00 and रु 99,999,999.99.' }
     )
     .optional()
     .default('0.00'),
@@ -164,7 +164,7 @@ const createCustomerSchema = z.object({
           return false;
         }
       },
-      { message: 'Advance payment must be between ₹0.00 and ₹99,999,999.99.' }
+      { message: 'Advance payment must be between रु 0.00 and रु 99,999,999.99.' }
     )
     .optional()
     .default('0.00'),
@@ -250,7 +250,7 @@ const updateCustomerSchema = z.object({
           return false;
         }
       },
-      { message: 'Monthly fee must be between ₹0.00 and ₹99,999,999.99.' }
+      { message: 'Monthly fee must be between रु 0.00 and रु 99,999,999.99.' }
     )
     .optional(),
 
@@ -271,7 +271,7 @@ const updateCustomerSchema = z.object({
             return false;
           }
         },
-        { message: 'Increased fee must be between ₹0.00 and ₹99,999,999.99.' }
+        { message: 'Increased fee must be between रु 0.00 and रु 99,999,999.99.' }
       )
       .optional()
       .nullable()
@@ -294,7 +294,7 @@ const updateCustomerSchema = z.object({
             return false;
           }
         },
-        { message: 'Festival bonus must be between ₹0.00 and ₹99,999,999.99.' }
+        { message: 'Festival bonus must be between रु 0.00 and रु 99,999,999.99.' }
       )
       .optional()
       .nullable()
@@ -332,7 +332,7 @@ const updateCustomerSchema = z.object({
           return false;
         }
       },
-      { message: 'Starting debt must be between ₹0.00 and ₹99,999,999.99.' }
+      { message: 'Starting debt must be between रु 0.00 and रु 99,999,999.99.' }
     )
     .optional(),
 
@@ -351,7 +351,7 @@ const updateCustomerSchema = z.object({
           return false;
         }
       },
-      { message: 'Advance payment must be between ₹0.00 and ₹99,999,999.99.' }
+      { message: 'Advance payment must be between रु 0.00 and रु 99,999,999.99.' }
     )
     .optional(),
     

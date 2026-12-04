@@ -357,7 +357,7 @@ function StaffProfilePanel({ isOpen, onClose, staffId }) {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="bg-emerald-50 p-5 rounded-xl border border-emerald-200">
                     <p className="text-xs font-bold text-emerald-600 uppercase tracking-wider mb-1 flex items-center"><DollarSign className="w-3 h-3 mr-1" /> Today's Collection</p>
-                    <p className="text-2xl font-extrabold text-emerald-800">₹{formatCurrency(profile.dailySummary?.collectionTotal)}</p>
+                    <p className="text-2xl font-extrabold text-emerald-800">रु {formatCurrency(profile.dailySummary?.collectionTotal)}</p>
                   </div>
                   <div className="bg-blue-50 p-5 rounded-xl border border-blue-200">
                     <p className="text-xs font-bold text-blue-600 uppercase tracking-wider mb-1 flex items-center"><Activity className="w-3 h-3 mr-1" /> Transactions</p>
@@ -373,7 +373,7 @@ function StaffProfilePanel({ isOpen, onClose, staffId }) {
                       {profile.transactions.map(tx => (
                         <div key={tx.id} className="bg-white dark:bg-slate-800 transition-colors duration-200 p-4 rounded-lg border border-slate-100 dark:border-slate-700/50 hover:border-slate-200 dark:border-slate-700 transition-colors flex justify-between items-center">
                           <div>
-                            <p className="text-sm font-bold text-slate-800 dark:text-slate-200">Collected: ₹{formatCurrency(tx.amount)}</p>
+                            <p className="text-sm font-bold text-slate-800 dark:text-slate-200">Collected: रु {formatCurrency(tx.amount)}</p>
                             <p className="text-xs font-medium text-slate-600 dark:text-slate-400">{formatDate(tx.date)}</p>
                           </div>
                           <div className="text-right">

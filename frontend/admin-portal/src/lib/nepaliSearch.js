@@ -1,0 +1,218 @@
+// ============================================================================
+// BILINGUAL NEPALI (DEVANAGARI) <-> ENGLISH PHONETIC SEARCH UTILITY
+// ============================================================================
+// Enables searching Nepali names with English typing (e.g. "dhan bhandari"
+// matches "धन भण्डारी") and English names with Nepali typing ("राम" matches
+// "Ram Bahadur"), including common Nepali-English spelling variations.
+// ============================================================================
+
+const NEPALI_DIGITS = {
+  '०': '0', '१': '1', '२': '2', '३': '3', '४': '4',
+  '५': '5', '६': '6', '७': '7', '८': '8', '९': '9',
+};
+
+const INDEP_VOWELS = {
+  'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo',
+  'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'अं': 'am', 'अः': 'aha',
+};
+
+const MATRAS = {
+  'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u',
+  'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au',
+};
+
+const CONSONANTS = {
+  'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'ng',
+  'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'ny',
+  'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n',
+  'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
+  'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm',
+  'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'w', 'श': 'sh',
+  'ष': 'sh', 'स': 's', 'ह': 'h',
+  'क़': 'q', 'ख़': 'kh', 'ग़': 'gh', 'ज़': 'z', 'ड़': 'r', 'ढ़': 'rh', 'फ़': 'f',
+};
+
+const SPECIAL_CONJUNCTS = {
+  'क्ष': 'ksh',
+  'त्र': 'tr',
+  'ज्ञ': 'gy',
+};
+
+const HALANT = '्';
+const ANUSVARA = 'ं';
+const CHANDRABINDU = 'ँ';
+const VISARGA = 'ः';
+const NUKTA = '़';
+
+function isDevanagariConsonant(ch) {
+  return Boolean(CONSONANTS[ch]);
+}
+
+/**
+ * Converts a string (Devanagari, English, or mixed) into lowercase Romanized ASCII.
+ */
+export function devanagariToRoman(input) {
+  if (!input) return '';
+  const str = String(input).trim().toLowerCase();
+  let out = '';
+  let i = 0;
+
+  while (i < str.length) {
+    const ch = str[i];
+
+    if (NEPALI_DIGITS[ch] !== undefined) {
+      out += NEPALI_DIGITS[ch];
+      i++;
+      continue;
+    }
+
+    if (INDEP_VOWELS[ch] !== undefined) {
+      out += INDEP_VOWELS[ch];
+      i++;
+      continue;
+    }
+
+    if (ch === ANUSVARA || ch === CHANDRABINDU) {
+      out += 'n';
+      i++;
+      continue;
+    }
+
+    if (ch === VISARGA) {
+      out += 'h';
+      i++;
+      continue;
+    }
+
+    let rom = null;
+    let step = 1;
+    let wasConjunct = false;
+
+    const three = str.slice(i, i + 3);
+    if (SPECIAL_CONJUNCTS[three]) {
+      rom = SPECIAL_CONJUNCTS[three];
+      step = 3;
+      wasConjunct = true;
+    } else if (CONSONANTS[ch]) {
+      rom = CONSONANTS[ch];
+      if (str[i + 1] === NUKTA) {
+        step = 2;
+      }
+      if (i > 0 && str[i - 1] === HALANT) {
+        wasConjunct = true;
+      }
+    }
+
+    if (rom !== null) {
+      const nextIdx = i + step;
+      const next = str[nextIdx];
+
+      if (next === HALANT) {
+        out += rom;
+        i = nextIdx + 1;
+      } else if (MATRAS[next] !== undefined) {
+        out += rom + MATRAS[next];
+        i = nextIdx + 1;
+      } else {
+        const nextIsBoundary =
+          !next || /[\s.,\-_/()0-9]/.test(next) || (!isDevanagariConsonant(next) && !MATRAS[next] && next !== ANUSVARA && next !== CHANDRABINDU && next !== VISARGA);
+        const hasPrevSyllable = i > 0 && /[\u0900-\u097F]/.test(str[i - 1]);
+
+        if (nextIsBoundary && hasPrevSyllable && !wasConjunct) {
+          out += rom;
+        } else {
+          out += rom + 'a';
+        }
+        i = nextIdx;
+      }
+      continue;
+    }
+
+    if (MATRAS[ch] !== undefined) {
+      out += MATRAS[ch];
+      i++;
+      continue;
+    }
+
+    if (ch === HALANT || ch === NUKTA) {
+      i++;
+      continue;
+    }
+
+    out += ch;
+    i++;
+  }
+
+  return out;
+}
+
+/**
+ * Normalizes Romanized or English text into a phonetic key that absorbs common
+ * Nepali <-> English spelling differences.
+ */
+export function toPhoneticKey(input) {
+  let s = devanagariToRoman(String(input || '').replace(/ँ/g, ''));
+  if (!s) return '';
+
+  s = s
+    .replace(/ph/g, 'p')
+    .replace(/f/g, 'p')
+    .replace(/[vw]/g, 'b')
+    .replace(/sh/g, 's')
+    .replace(/chh/g, 'c')
+    .replace(/ch/g, 'c')
+    .replace(/x/g, 'ks')
+    .replace(/z/g, 'j')
+    .replace(/q/g, 'k')
+    .replace(/th/g, 't')
+    .replace(/dh/g, 'd')
+    .replace(/kh/g, 'k')
+    .replace(/gh/g, 'g')
+    .replace(/bh/g, 'b')
+    .replace(/jh/g, 'j')
+    .replace(/ee/g, 'i')
+    .replace(/oo/g, 'u')
+    .replace(/aa/g, 'a')
+    .replace(/ri/g, 'r');
+
+  s = s.replace(/([a-z0-9])\1+/g, '$1');
+  s = s.replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  return s;
+}
+
+/**
+ * Returns true if every whitespace-separated token in `query` matches at least one
+ * field in `fields` via direct substring, Romanized Devanagari, or phonetic key.
+ */
+export function matchesBilingualQuery(fields = [], query = '') {
+  const q = String(query || '').trim();
+  if (!q) return true;
+
+  const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+
+  const preparedFields = fields
+    .filter((f) => f !== null && f !== undefined && f !== '')
+    .map((f) => {
+      const raw = String(f);
+      return {
+        lower: raw.toLowerCase(),
+        roman: devanagariToRoman(raw),
+        phonetic: toPhoneticKey(raw),
+      };
+    });
+
+  if (preparedFields.length === 0) return false;
+
+  return tokens.every((token) => {
+    const tokenRoman = devanagariToRoman(token);
+    const tokenPhonetic = toPhoneticKey(token);
+
+    return preparedFields.some((f) => {
+      if (f.lower.includes(token)) return true;
+      if (tokenRoman && f.roman.includes(tokenRoman)) return true;
+      if (tokenPhonetic && tokenPhonetic.length >= 2 && f.phonetic.includes(tokenPhonetic)) return true;
+      return false;
+    });
+  });
+}

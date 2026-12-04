@@ -111,7 +111,7 @@ export default function AccountingLayout() {
             <div className="p-1.5 bg-emerald-100 text-emerald-600 rounded-lg mr-2"><TrendingUp className="w-4 h-4" /></div> Total Revenue (Gross)
           </h3>
           <p className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            ₹{formatCurrency(statements.summary?.totalIncome)}
+            रु {formatCurrency(statements.summary?.totalIncome)}
           </p>
         </div>
         
@@ -120,7 +120,7 @@ export default function AccountingLayout() {
             <div className="p-1.5 bg-rose-100 text-rose-600 rounded-lg mr-2"><TrendingDown className="w-4 h-4" /></div> Total Expenses
           </h3>
           <p className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            ₹{formatCurrency(statements.summary?.totalExpense)}
+            रु {formatCurrency(statements.summary?.totalExpense)}
           </p>
         </div>
 
@@ -129,7 +129,7 @@ export default function AccountingLayout() {
             <div className="p-1.5 bg-blue-100 text-blue-600 rounded-lg mr-2"><Wallet className="w-4 h-4" /></div> Net Profit
           </h3>
           <p className={`text-4xl font-extrabold tracking-tight relative z-10 ${Number(statements.summary?.netProfit || 0) >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-            ₹{formatCurrency(statements.summary?.netProfit)}
+            रु {formatCurrency(statements.summary?.netProfit)}
           </p>
         </div>
       </div>

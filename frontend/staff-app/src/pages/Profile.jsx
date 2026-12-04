@@ -5,8 +5,7 @@ import { useTracking } from '../context/TrackingContext'; // 👈 Connected to g
 import api from '../services/api';
 import NepaliDate from 'nepali-date-converter';
 import {
-  User, MapPin, LogOut, Loader2, Radio, RadioOff,
-  IndianRupee, Activity, Shield, Clock, Truck
+  User, MapPin, LogOut, Loader2, Radio, RadioOff, Activity, Shield, Clock, Truck
 } from 'lucide-react';
 
 // ============================================================================
@@ -143,12 +142,12 @@ export default function Profile() {
           <div className="grid grid-cols-2 gap-3">
             <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/10">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1">
-                <IndianRupee className="w-3 h-3" /> Collected Today
+                <span className="text-xs font-bold leading-none">रु</span> Collected Today
               </p>
               {statsLoading ? (
                 <Loader2 className="w-5 h-5 animate-spin text-emerald-400 mt-1" />
               ) : (
-                <p className="text-xl font-black text-emerald-400">₹{formatCurrency(todayTotal)}</p>
+                <p className="text-xl font-black text-emerald-400">रु {formatCurrency(todayTotal)}</p>
               )}
             </div>
             <div className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/10">

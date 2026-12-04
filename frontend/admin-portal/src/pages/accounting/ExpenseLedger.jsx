@@ -111,7 +111,7 @@ function LogExpenseModal({ isOpen, onClose, onSuccess, categories }) {
         <form onSubmit={handleSubmit} className="p-6 space-y-4 bg-slate-50 dark:bg-slate-900/50">
           {error && <div className="text-red-600 text-sm bg-red-50 p-3 rounded-lg">{error}</div>}
           <div>
-            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Amount (₹)</label>
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Amount (रु)</label>
             <input type="number" step="0.01" required value={form.amount} onChange={e => setForm({...form, amount: e.target.value})} className={inputClass} />
           </div>
           <div>
@@ -309,7 +309,7 @@ export default function ExpenseLedger() {
                     <td className="px-6 py-4">
                       <div className="text-slate-500 dark:text-slate-400">{tx.subCategory !== '-' ? tx.subCategory : ''}</div>
                     </td>
-                    <td className="px-6 py-4 text-right font-bold text-slate-900 dark:text-white">₹{formatCurrency(tx.amount)}</td>
+                    <td className="px-6 py-4 text-right font-bold text-slate-900 dark:text-white">रु {formatCurrency(tx.amount)}</td>
                     <td className="px-6 py-4 text-slate-500 dark:text-slate-400 text-xs italic max-w-xs truncate">{tx.note}</td>
                   </tr>
                 ))

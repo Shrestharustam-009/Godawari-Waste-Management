@@ -141,7 +141,7 @@ function LogVehicleExpenseModal({ isOpen, onClose, onSuccess, categories }) {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Amount (₹)</label>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Amount (रु)</label>
               <input type="number" step="0.01" required value={form.amount} onChange={e => setForm({...form, amount: e.target.value})} className={inputClass} />
             </div>
           </div>
@@ -339,7 +339,7 @@ export default function VehicleExpenses() {
                     <td className="px-6 py-4">
                       <div className="text-slate-900 dark:text-white font-medium">{tx.categoryName}</div>
                     </td>
-                    <td className="px-6 py-4 text-right font-bold text-slate-900 dark:text-white">₹{formatCurrency(tx.amount)}</td>
+                    <td className="px-6 py-4 text-right font-bold text-slate-900 dark:text-white">रु {formatCurrency(tx.amount)}</td>
                     <td className="px-6 py-4 text-slate-500 dark:text-slate-400 text-xs italic max-w-xs truncate">{tx.note}</td>
                   </tr>
                 ))

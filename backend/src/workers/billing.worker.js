@@ -342,19 +342,19 @@ async function runBillingCycle(options = {}) {
 
           let newAdvance = currentAdvance;
           let newOutstanding = currentOutstanding;
-          let billingDescription = `Automated Monthly Fee - ${periodName} | Period: ${periodRangeStr} | Added ₹${feeAmount.toFixed(2)} to Outstanding Due`;
+          let billingDescription = `Automated Monthly Fee - ${periodName} | Period: ${periodRangeStr} | Added रु ${feeAmount.toFixed(2)} to Outstanding Due`;
 
           // Smart Wallet Deduction Logic
           if (currentAdvance.gte(feeAmount)) {
             // Fully covered by advance wallet (e.g. Advance 1000 - Fee 500 = 500 left)
             newAdvance = currentAdvance.minus(feeAmount);
-            billingDescription = `Automated Monthly Fee - ${periodName} | Period: ${periodRangeStr} | Deducted ₹${feeAmount.toFixed(2)} from Smart Wallet`;
+            billingDescription = `Automated Monthly Fee - ${periodName} | Period: ${periodRangeStr} | Deducted रु ${feeAmount.toFixed(2)} from Smart Wallet`;
           } else if (currentAdvance.gt(0)) {
             // Partially covered by advance wallet
             const remainingFee = feeAmount.minus(currentAdvance);
             newAdvance = new Decimal('0.00');
             newOutstanding = currentOutstanding.plus(remainingFee);
-            billingDescription = `Automated Monthly Fee - ${periodName} | Period: ${periodRangeStr} | ₹${currentAdvance.toFixed(2)} from Wallet, ₹${remainingFee.toFixed(2)} added to Due`;
+            billingDescription = `Automated Monthly Fee - ${periodName} | Period: ${periodRangeStr} | रु ${currentAdvance.toFixed(2)} from Wallet, रु ${remainingFee.toFixed(2)} added to Due`;
           } else {
             // No advance wallet — full amount added to outstanding due
             newOutstanding = currentOutstanding.plus(feeAmount);
