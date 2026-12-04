@@ -4,7 +4,7 @@ import invoiceHeaderImg from '../assets/invoice-header.png';
 import { useSettings } from '../context/SettingsContext';
 import { toBS } from '@zener/nepali-datepicker-react';
 
-const Invoice = ({ customer, staffName, amount, date, receiptNo, paymentForStartDate, paymentForEndDate, baseAmount, vatAmount, bonusFee, isPOS, balanceSnapshot, printCount = 0, hsCode = "999999", dualCopy }) => {
+const Invoice = ({ customer, staffName, amount, date, receiptNo, paymentForStartDate, paymentForEndDate, baseAmount, vatAmount, bonusFee, paymentMethod = 'CASH', discountAmount = 0, isPOS, balanceSnapshot, printCount = 0, hsCode = "999999", dualCopy }) => {
   const { formatDate, settings } = useSettings();
 
   const isCopy = Number(printCount || 0) > 0;
@@ -170,6 +170,7 @@ const Invoice = ({ customer, staffName, amount, date, receiptNo, paymentForStart
         <div style={{ textAlign: 'center', marginBottom: '6px', fontSize: '10.5px' }}>
           <p style={{ margin: '1px 0' }}>Date: {formatPeriodDate(date)}</p>
           <p style={{ margin: '1px 0' }}>Receipt No: {receiptNo || 'N/A'}</p>
+          <p style={{ margin: '1px 0' }}>Method: {paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : 'Cash'}</p>
           <p style={{ margin: '1px 0' }}>Staff: {staffName || 'Staff'}</p>
           <div style={{ borderBottom: '1px dashed #000', margin: '5px 0' }}></div>
         </div>
@@ -225,6 +226,12 @@ const Invoice = ({ customer, staffName, amount, date, receiptNo, paymentForStart
                 <span>Rs.{formatCurrency(bonusVat)}</span>
               </div>
             </>
+          )}
+          {Number(discountAmount || 0) > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span>Discount:</span>
+              <span>Rs.{formatCurrency(discountAmount)}</span>
+            </div>
           )}
           <div style={{ borderBottom: '1px solid #000', margin: '5px 0' }}></div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 'bold', fontSize: '13.5px', marginTop: '3px' }}>
@@ -381,6 +388,7 @@ const Invoice = ({ customer, staffName, amount, date, receiptNo, paymentForStart
                 <h3 style={{ margin: '0 0 5px 0', fontSize: '12px', color: '#000', textTransform: 'uppercase' }}>Receipt Details</h3>
                 <p style={{ margin: '0 0 3px 0' }}><strong>Receipt No:</strong> {receiptNo || 'N/A'}</p>
                 <p style={{ margin: '0 0 3px 0' }}><strong>Date:</strong> {formatPeriodDate(date)}</p>
+                <p style={{ margin: '0 0 3px 0' }}><strong>Method:</strong> {paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : 'Cash'}</p>
                 <p style={{ margin: '0' }}><strong>Collected By:</strong> {staffName || 'Staff'}</p>
               </td>
             </tr>
@@ -487,6 +495,12 @@ const Invoice = ({ customer, staffName, amount, date, receiptNo, paymentForStart
                   <span style={{ fontSize: '14px', color: '#000' }}>Rs. {formatCurrency(bonusVat)}</span>
                 </div>
               </>
+            )}
+            {Number(discountAmount || 0) > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', color: '#047857' }}>
+                <span style={{ fontSize: '14px' }}>Discount Allowed:</span>
+                <span style={{ fontSize: '14px', fontWeight: 'bold' }}>Rs. {formatCurrency(discountAmount)}</span>
+              </div>
             )}
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderTop: '2px solid #000' }}>
               <span style={{ fontWeight: 'bold', fontSize: '16px' }}>Total Paid:</span>

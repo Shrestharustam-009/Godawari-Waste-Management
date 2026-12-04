@@ -47,6 +47,8 @@ export default function Collection() {
   const [loading, setLoading] = useState(true);
   const [amount, setAmount] = useState('');
   const [selectedMonths, setSelectedMonths] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('CASH');
+  const [discountAmount, setDiscountAmount] = useState('');
   const [isAdvance, setIsAdvance] = useState(false);
   const [paymentForStartDate, setPaymentForStartDate] = useState('');
   const [paymentForEndDate, setPaymentForEndDate] = useState('');
@@ -97,12 +99,22 @@ export default function Collection() {
 
   const handleReviewClick = () => {
     const amt = Number(amount || 0);
+    const disc = Number(discountAmount || 0);
     const bns = Number(bonusFee || 0);
-    if (amt < 0 || bns < 0) return;
-    if (amt === 0 && bns === 0) return;
-    
-    if (!isAdvance && amt > Number(customer.outstandingPayment)) {
-      setError("Amount exceeds total debt. Enable 'Advance Payment' to allow overpayments.");
+    if (amt < 0 || disc < 0 || bns < 0) return;
+    if (amt === 0 && bns === 0) {
+      setError('Please enter an amount to collect or festival bonus fee.');
+      return;
+    }
+
+    const totalDebt = Number(customer.outstandingPayment || 0);
+    if (disc > totalDebt) {
+      setError(`Discount (रु ${formatCurrency(disc)}) cannot exceed total debt (रु ${formatCurrency(totalDebt)}).`);
+      return;
+    }
+
+    if (!isAdvance && (amt + disc) > totalDebt) {
+      setError("Payment + Discount exceeds total debt. Enable 'Advance Payment' to allow overpayments.");
       return;
     }
     
@@ -122,11 +134,12 @@ export default function Collection() {
 
     const payload = {
       customerId: customerId,
-      amount: Number(amount).toFixed(2),
+      amount: Number(amount || 0).toFixed(2),
       isAdvancePayment: isAdvance,
-      paymentMethod: "CASH",
+      paymentMethod,
       incomeCategoryId: categoryId,
       note: "Field Collection",
+      discountAmount: Number(discountAmount || 0) > 0 ? Number(discountAmount).toFixed(2) : undefined,
       paymentForStartDate: paymentForStartDate || undefined,
       paymentForEndDate: paymentForEndDate || undefined,
       bonusFee: bonusFee || undefined,
@@ -287,6 +300,8 @@ export default function Collection() {
           baseAmount={receiptData?.vatBreakdown?.base}
           vatAmount={receiptData?.vatBreakdown?.vat}
           bonusFee={bonusFee}
+          paymentMethod={paymentMethod}
+          discountAmount={discountAmount}
           isPOS={isPOSPrint}
           balanceSnapshot={receiptData?.balanceSnapshot}
           printCount={activePrintCount}
@@ -444,6 +459,64 @@ export default function Collection() {
               className="w-full pl-12 pr-4 py-4 text-2xl font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
             />
           </div>
+
+          {/* Payment Method Selector */}
+          <div className="mt-4 pt-4 border-t border-slate-100">
+            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+              Payment Method
+            </label>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('CASH')}
+                className={`py-2.5 px-3 rounded-xl text-sm font-bold border transition-all ${
+                  paymentMethod === 'CASH'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                    : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+                }`}
+              >
+                Cash
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('DIGITAL_GATEWAY')}
+                className={`py-2.5 px-3 rounded-xl text-sm font-bold border transition-all ${
+                  paymentMethod === 'DIGITAL_GATEWAY'
+                    ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+                    : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+                }`}
+              >
+                Online (QR)
+              </button>
+            </div>
+          </div>
+
+          {/* Discount Field (Optional) */}
+          <div className="mt-4 pt-4 border-t border-slate-100">
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                Discount (Optional)
+              </label>
+              {Number(discountAmount || 0) > 0 && (
+                <span className="text-xs font-bold text-emerald-700">
+                  Total Debt Cleared: रु {formatCurrency(Math.min(Number(customer.outstandingPayment || 0), Number(amount || 0) + Number(discountAmount || 0)))}
+                </span>
+              )}
+            </div>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                <span className="text-base font-bold text-slate-400 leading-none">रु</span>
+              </div>
+              <input
+                type="number"
+                inputMode="decimal"
+                placeholder="0.00"
+                value={discountAmount}
+                onChange={(e) => setDiscountAmount(e.target.value)}
+                className="w-full pl-10 pr-4 py-2.5 text-base font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
+              />
+            </div>
+          </div>
         </div>
 
         {/* Period Covered (Optional) */}
@@ -561,8 +634,16 @@ export default function Collection() {
               </div>
               <div className="flex justify-between mb-2">
                 <span className="text-slate-500 font-medium">Method</span>
-                <span className="text-slate-900 font-bold">CASH</span>
+                <span className="text-slate-900 font-bold">
+                  {paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : 'Cash'}
+                </span>
               </div>
+              {Number(discountAmount || 0) > 0 && (
+                <div className="flex justify-between mb-2 text-emerald-700">
+                  <span className="font-medium">Discount</span>
+                  <span className="font-bold">रु {formatCurrency(discountAmount)}</span>
+                </div>
+              )}
               {Number(bonusFee) > 0 && (
                 <div className="flex justify-between mb-2 text-amber-600">
                   <span className="font-medium">Bonus Fee</span>

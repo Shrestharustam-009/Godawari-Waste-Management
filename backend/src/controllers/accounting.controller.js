@@ -238,7 +238,7 @@ async function getIncomeHistory(req, res) {
 
 async function logExpense(req, res) {
   try {
-    const { amount, categoryId, subCategory, date, notes, vehicleId } = req.body;
+    const { amount, categoryId, subCategory, date, notes, vehicleId, includeVat } = req.body;
     
     if (!amount || !categoryId || !date) {
       return res.status(400).json({ success: false, error: 'Missing required fields' });
@@ -250,14 +250,28 @@ async function logExpense(req, res) {
     }
 
     const grossAmount = new Decimal(amount);
+    if (grossAmount.lte(0)) {
+      return res.status(400).json({ success: false, error: 'Expense amount must be greater than zero.' });
+    }
+
+    const applyVat = includeVat !== false;
+    let baseAmount = grossAmount;
+    let vatRate = new Decimal('0.00');
+    let inputVat = new Decimal('0.00');
+
+    if (applyVat) {
+      vatRate = new Decimal('13.00');
+      baseAmount = grossAmount.dividedBy('1.13').toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+      inputVat = grossAmount.minus(baseAmount).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+    }
 
     const entry = await prisma.expenseLedger.create({
       data: {
         date: new Date(date),
         amount: grossAmount.toFixed(2),
-        baseAmount: grossAmount.toFixed(2), // Strip VAT/TDS logic per user request
-        vatRate: '0.00',
-        inputVat: '0.00',
+        baseAmount: baseAmount.toFixed(2),
+        vatRate: vatRate.toFixed(2),
+        inputVat: inputVat.toFixed(2),
         tdsRate: '0.00',
         tdsAmount: '0.00',
         netPayable: grossAmount.toFixed(2),
@@ -273,11 +287,65 @@ async function logExpense(req, res) {
       data: {
         ...entry,
         amount: entry.amount.toString(),
+        baseAmount: entry.baseAmount.toString(),
+        vatRate: entry.vatRate.toString(),
+        inputVat: entry.inputVat.toString(),
       }
     });
   } catch (error) {
     console.error('[ACCOUNTING] logExpense error:', error);
     return res.status(500).json({ success: false, error: 'Failed to log expense.' });
+  }
+}
+
+async function deleteExpense(req, res) {
+  try {
+    const expenseId = parseInt(req.params.id, 10);
+    if (isNaN(expenseId) || expenseId <= 0) {
+      return res.status(400).json({ success: false, error: 'Invalid expense ID.' });
+    }
+
+    const existing = await prisma.expenseLedger.findUnique({ where: { id: expenseId } });
+    if (!existing || existing.isDeleted) {
+      return res.status(404).json({ success: false, error: 'Expense entry not found.' });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      if (req.user?.id) {
+        await tx.$executeRawUnsafe(`SET LOCAL app.current_user_id = '${String(req.user.id)}'`);
+      }
+
+      await tx.expenseLedger.update({
+        where: { id: expenseId },
+        data: { isDeleted: true },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: 'EXPENSE_DELETED',
+          entityType: 'ExpenseLedger',
+          entityId: String(expenseId),
+          performedById: req.user?.id || null,
+          details: {
+            amount: existing.amount.toString(),
+            expenseCategoryId: existing.expenseCategoryId,
+            subCategory: existing.subCategory,
+            note: existing.note,
+            date: existing.date,
+          },
+          ipAddress: req.ip,
+          userAgent: req.get('User-Agent'),
+        },
+      });
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Expense entry deleted successfully.',
+    });
+  } catch (error) {
+    console.error('[ACCOUNTING] deleteExpense error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to delete expense entry.' });
   }
 }
 
@@ -608,15 +676,37 @@ async function getFinancialStatements(req, res) {
       returnReason: tx.returnReason || null
     }));
 
-    const formattedExpense = expenseEntries.map(tx => ({
-      id: tx.id,
-      date: tx.date,
-      amount: tx.amount.toString(),
-      categoryName: tx.expenseCategory.name,
-      subCategory: tx.subCategory || '-',
-      note: tx.note,
-      vehicleId: tx.vehicleId
-    }));
+    const formattedExpense = expenseEntries.map(tx => {
+      const grossD = new Decimal(tx.amount.toString());
+      const storedVatD = new Decimal((tx.inputVat || 0).toString());
+      const storedRateD = new Decimal((tx.vatRate || 0).toString());
+      const storedBaseD = new Decimal((tx.baseAmount || 0).toString());
+
+      // For legacy entries created before VAT splitting (vatRate == 0 && inputVat == 0 && baseAmount == amount),
+      // compute standard 13% VAT breakdown on read
+      let effectiveBase = storedBaseD;
+      let effectiveVat = storedVatD;
+      let effectiveRate = storedRateD;
+      if (storedRateD.eq(0) && storedVatD.eq(0) && grossD.gt(0) && (storedBaseD.eq(0) || storedBaseD.eq(grossD))) {
+        effectiveRate = new Decimal('13.00');
+        effectiveBase = grossD.dividedBy('1.13').toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+        effectiveVat = grossD.minus(effectiveBase).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+      }
+
+      return {
+        id: tx.id,
+        date: tx.date,
+        amount: grossD.toFixed(2),
+        baseAmount: effectiveBase.toFixed(2),
+        vatRate: effectiveRate.toFixed(2),
+        inputVat: effectiveVat.toFixed(2),
+        expenseCategoryId: tx.expenseCategoryId,
+        categoryName: tx.expenseCategory.name,
+        subCategory: tx.subCategory || '-',
+        note: tx.note,
+        vehicleId: tx.vehicleId,
+      };
+    });
 
     return res.status(200).json({
       success: true,
@@ -972,6 +1062,7 @@ module.exports = {
   incrementPrintCount,
   processSalesReturnRoute,
   logExpense,
+  deleteExpense,
   logSalary,
   getSalaries,
   logVehicleExpense,

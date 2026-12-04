@@ -106,6 +106,27 @@ const collectPaymentSchema = z.object({
       .optional()
   ),
 
+  discountAmount: z.preprocess(
+    (arg) => (arg === '' || arg === null || arg === undefined ? undefined : String(arg)),
+    z.string()
+      .regex(
+        /^\d{1,8}(\.\d{1,2})?$/,
+        'Discount amount must be a string in decimal format.'
+      )
+      .refine(
+        (val) => {
+          try {
+            const d = new Decimal(val);
+            return d.gte('0.00') && d.lte('99999999.99');
+          } catch {
+            return false;
+          }
+        },
+        { message: 'Discount must be between रु 0.00 and रु 99,999,999.99.' }
+      )
+      .optional()
+  ),
+
   bonusRemark: z
     .string()
     .trim()

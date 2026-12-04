@@ -107,6 +107,7 @@ async function processFieldPayment({
   note = null,
   paymentForStartDate = null,
   paymentForEndDate = null,
+  discountAmount = null,
   bonusFee = null,
   bonusRemark = null,
 }) {
@@ -117,7 +118,15 @@ async function processFieldPayment({
   // We convert to Decimal.js immediately — no native JS float ever touches it.
 
   const grossAmount = new Decimal(amountReceived || '0.00');
+  const discount = discountAmount ? new Decimal(discountAmount) : new Decimal('0.00');
   const bonusAmountCheck = bonusFee ? new Decimal(bonusFee) : new Decimal('0.00');
+
+  if (discount.lt(0)) {
+    throw Object.assign(
+      new Error('Discount amount cannot be negative.'),
+      { code: 'INVALID_DISCOUNT' }
+    );
+  }
 
   // GUARD: Reject negative amounts or when both main payment and bonus are zero
   if (grossAmount.lt(0) || bonusAmountCheck.lt(0) || (grossAmount.eq(0) && bonusAmountCheck.eq(0))) {
@@ -241,36 +250,31 @@ async function processFieldPayment({
     const previousOutstanding = new Decimal(customer.outstandingPayment.toString());
     const previousAdvance = new Decimal(customer.advanceBalance.toString());
 
-    // ── 5c. SMART WALLET ROUTING LOGIC ──
+    // ── 5c. SMART WALLET & DISCOUNT ROUTING LOGIC ──
+    if (discount.gt(previousOutstanding)) {
+      throw Object.assign(
+        new Error(`Discount of रु ${discount.toFixed(2)} cannot exceed customer outstanding debt of रु ${previousOutstanding.toFixed(2)}.`),
+        { code: 'INVALID_DISCOUNT' }
+      );
+    }
+
     let newOutstanding;
     let newAdvance;
     let route;
     let clearedDebtAmount = new Decimal(0);
     let addedToAdvanceAmount = new Decimal(0);
+    const totalCredit = grossAmount.plus(discount);
 
-    if (grossAmount.lte(previousOutstanding)) {
-      // ┌─────────────────────────────────────────────────────────────┐
-      // │ NORMAL ROUTE: Payment ≤ Outstanding                        │
-      // │ Simply deduct the payment from the outstanding balance.     │
-      // │ No advance credit. No wallet interaction.                   │
-      // └─────────────────────────────────────────────────────────────┘
-      newOutstanding = previousOutstanding.minus(grossAmount);
+    if (totalCredit.lte(previousOutstanding)) {
+      newOutstanding = previousOutstanding.minus(totalCredit);
       newAdvance = previousAdvance;
-      clearedDebtAmount = grossAmount;
+      clearedDebtAmount = totalCredit;
       addedToAdvanceAmount = new Decimal(0);
       route = 'NORMAL';
 
     } else if (isAdvancePayment) {
-      // ┌─────────────────────────────────────────────────────────────┐
-      // │ ADVANCE ROUTE: Payment > Outstanding AND client opted in    │
-      // │ 1. Wipe the outstanding balance to रु 0.00                   │
-      // │ 2. Credit the excess to the Smart Wallet (advanceBalance)  │
-      // │                                                             │
-      // │ Example: Outstanding = रु 300, Payment = रु 500                │
-      // │   → Outstanding becomes रु 0.00                              │
-      // │   → Advance wallet gets +रु 200.00                           │
-      // └─────────────────────────────────────────────────────────────┘
-      const excess = grossAmount.minus(previousOutstanding);
+      const remainingDebtAfterDiscount = previousOutstanding.minus(discount);
+      const excess = grossAmount.minus(remainingDebtAfterDiscount);
       newOutstanding = new Decimal('0.00');
       newAdvance = previousAdvance.plus(excess);
       clearedDebtAmount = previousOutstanding;
@@ -278,23 +282,18 @@ async function processFieldPayment({
       route = 'ADVANCE';
 
     } else {
-      // ┌─────────────────────────────────────────────────────────────┐
-      // │ REJECTION: Payment > Outstanding but isAdvancePayment=false │
-      // │ The client must explicitly opt in to advance payments.      │
-      // │ This prevents accidental overpayments.                      │
-      // └─────────────────────────────────────────────────────────────┘
       throw Object.assign(
         new Error(
-          `Payment of रु ${grossAmount.toFixed(2)} exceeds outstanding balance of ` +
-          `रु ${previousOutstanding.toFixed(2)}. Set isAdvancePayment=true to credit ` +
-          `the excess रु ${grossAmount.minus(previousOutstanding).toFixed(2)} to the Smart Wallet.`
+          `Total payment + discount (रु ${totalCredit.toFixed(2)}) exceeds outstanding balance of ` +
+          `रु ${previousOutstanding.toFixed(2)}. Enable Advance Payment to credit the excess to Smart Wallet.`
         ),
         {
           code: 'OVERPAYMENT_NOT_ALLOWED',
           details: {
             amountReceived: grossAmount.toFixed(2),
+            discountAmount: discount.toFixed(2),
             outstandingPayment: previousOutstanding.toFixed(2),
-            excess: grossAmount.minus(previousOutstanding).toFixed(2),
+            excess: totalCredit.minus(previousOutstanding).toFixed(2),
           },
         }
       );
@@ -362,7 +361,9 @@ async function processFieldPayment({
           customerId,
           collectedById: staffId,
           incomeCategoryId,
-          note: note || null,
+          note: discount.gt(0)
+            ? `${note || 'Field Collection'} | Discount: रु ${discount.toFixed(2)}`
+            : (note || null),
           paymentForStartDate: paymentForStartDate || null,
           paymentForEndDate: paymentForEndDate || null,
           clearedDebtAmount: clearedDebtAmount.toFixed(2),
@@ -454,6 +455,7 @@ async function processFieldPayment({
       newOutstanding: result.newOutstanding.toFixed(2),
       previousAdvance: result.previousAdvance.toFixed(2),
       newAdvance: result.newAdvance.toFixed(2),
+      discountAmount: discount.toFixed(2),
     },
     route: result.route,
   };

@@ -33,6 +33,7 @@ async function collectPayment(req, res) {
       note: req.body.note || null,
       paymentForStartDate: req.body.paymentForStartDate || null,
       paymentForEndDate: req.body.paymentForEndDate || null,
+      discountAmount: req.body.discountAmount || null,
       bonusFee: req.body.bonusFee || null,
       bonusRemark: req.body.bonusRemark || null,
     });
@@ -179,6 +180,7 @@ function handlePaymentError(err, res) {
     CATEGORY_NOT_FOUND: 400,
     OVERPAYMENT_NOT_ALLOWED: 422,
     INVALID_AMOUNT: 400,
+    INVALID_DISCOUNT: 400,
     VAT_INTEGRITY_ERROR: 500,
   };
 

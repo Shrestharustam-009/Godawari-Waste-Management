@@ -7,6 +7,7 @@ const {
   logManualIncome,
   incrementPrintCount,
   logExpense,
+  deleteExpense,
   logSalary,
   getSalaries,
   logVehicleExpense,
@@ -37,6 +38,7 @@ router.post('/income', authorizeRoles('ADMIN', 'STAFF', 'DRIVER'), logManualInco
 router.post('/income/:id/print', authorizeRoles('ADMIN', 'STAFF', 'DRIVER'), incrementPrintCount);
 router.post('/income/:id/return', authorizeRoles('ADMIN'), processSalesReturnRoute);
 router.post('/expense', authorizeRoles('ADMIN'), logExpense);
+router.delete('/expense/:id', authorizeRoles('ADMIN'), deleteExpense);
 router.post('/salary', authorizeRoles('ADMIN'), logSalary);
 router.get('/salary', authorizeRoles('ADMIN'), getSalaries);
 
