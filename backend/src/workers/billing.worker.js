@@ -214,8 +214,18 @@ function wasCreatedAfterBillingDayThisMonth(createdAt, calendarType, curYMD, adj
  * @param {string|null} options.customerId - Optional single customerId to evaluate immediately
  * @returns {Promise<{ totalBilled: number, totalAmount: string, details: Array }>}
  */
+let isMassBillingRunning = false;
+
 async function runBillingCycle(options = {}) {
   const { forceAll = false, customerId = null } = options;
+  const isMassRun = !customerId;
+
+  if (isMassRun && isMassBillingRunning) {
+    console.log('[WORKER: BILLING] Mass billing cycle already in progress. Skipping overlapping run.');
+    return { totalBilled: 0, totalAmount: '0.00', details: [], skippedOverlap: true };
+  }
+
+  if (isMassRun) isMassBillingRunning = true;
   console.log(`[WORKER: BILLING] Starting billing engine at ${new Date().toISOString()} (forceAll: ${forceAll}, customerId: ${customerId || 'ALL'})`);
 
   try {
@@ -317,128 +327,153 @@ async function runBillingCycle(options = {}) {
         continue;
       }
 
-      // 4. Process the batch within an ACID transaction
-      await prisma.$transaction(async (tx) => {
-        for (const customer of customersToBill) {
+      // 4. Process each eligible customer in their own isolated ACID transaction
+      // Prevents 5-second Prisma transaction timeouts on Day 1 (when thousands are due)
+      // and ensures one customer's lock contention never rolls back other customers.
+      let batchBilled = 0;
+      for (const customer of customersToBill) {
+        try {
           const baseFee = new Decimal(customer.monthlyFee.toString());
           const feeAmount = customer.increasedFee && new Decimal(customer.increasedFee.toString()).gt(0)
             ? new Decimal(customer.increasedFee.toString())
             : baseFee;
 
-          // LOCK THE ROW to prevent concurrent balance drift
-          const lockedRows = await tx.$queryRaw`
-            SELECT "outstandingPayment"::text, "advanceBalance"::text, "debtStartDate",
-                   "dueStartDate", "dueEndDate", "advanceStartDate", "advanceEndDate"
-            FROM "customers"
-            WHERE "customerId" = ${customer.customerId}
-            FOR UPDATE
-          `;
+          const billedItem = await prisma.$transaction(async (tx) => {
+            // LOCK THE ROW to prevent concurrent balance drift
+            const lockedRows = await tx.$queryRaw`
+              SELECT "outstandingPayment"::text, "advanceBalance"::text, "debtStartDate",
+                     "dueStartDate", "dueEndDate", "advanceStartDate", "advanceEndDate"
+              FROM "customers"
+              WHERE "customerId" = ${customer.customerId}
+              FOR UPDATE
+            `;
 
-          if (!lockedRows || lockedRows.length === 0) continue;
+            if (!lockedRows || lockedRows.length === 0) return null;
 
-          const lockedCustomer = lockedRows[0];
-          const currentAdvance = new Decimal(lockedCustomer.advanceBalance.toString());
-          const currentOutstanding = new Decimal(lockedCustomer.outstandingPayment.toString());
+            // Double-check inside lock to guarantee zero double-billing under concurrency
+            const latestBill = await tx.billingLedger.findFirst({
+              where: { customerId: customer.customerId },
+              orderBy: { date: 'desc' },
+              select: { date: true },
+            });
+            if (isCustomerBilledForCurrentMonth(latestBill?.date || null, settings.calendarType, now)) {
+              return null;
+            }
 
-          let newAdvance = currentAdvance;
-          let newOutstanding = currentOutstanding;
-          let billingDescription = `Automated Monthly Fee - ${periodName} | Period: ${periodRangeStr} | Added रु ${feeAmount.toFixed(2)} to Outstanding Due`;
+            const lockedCustomer = lockedRows[0];
+            const currentAdvance = new Decimal(lockedCustomer.advanceBalance.toString());
+            const currentOutstanding = new Decimal(lockedCustomer.outstandingPayment.toString());
 
-          // Smart Wallet Deduction Logic
-          if (currentAdvance.gte(feeAmount)) {
-            // Fully covered by advance wallet (e.g. Advance 1000 - Fee 500 = 500 left)
-            newAdvance = currentAdvance.minus(feeAmount);
-            billingDescription = `Automated Monthly Fee - ${periodName} | Period: ${periodRangeStr} | Deducted रु ${feeAmount.toFixed(2)} from Smart Wallet`;
-          } else if (currentAdvance.gt(0)) {
-            // Partially covered by advance wallet
-            const remainingFee = feeAmount.minus(currentAdvance);
-            newAdvance = new Decimal('0.00');
-            newOutstanding = currentOutstanding.plus(remainingFee);
-            billingDescription = `Automated Monthly Fee - ${periodName} | Period: ${periodRangeStr} | रु ${currentAdvance.toFixed(2)} from Wallet, रु ${remainingFee.toFixed(2)} added to Due`;
-          } else {
-            // No advance wallet — full amount added to outstanding due
-            newOutstanding = currentOutstanding.plus(feeAmount);
-          }
+            let newAdvance = currentAdvance;
+            let newOutstanding = currentOutstanding;
+            let billingDescription = `Automated Monthly Fee - ${periodName} | Period: ${periodRangeStr} | Added रु ${feeAmount.toFixed(2)} to Outstanding Due`;
 
-          billingDescription = billingDescription.slice(0, 255);
-
-          // Track debt start date if customer just went into debt
-          let newDebtStartDate = lockedCustomer.debtStartDate;
-          if (newOutstanding.gt(0) && currentOutstanding.lte(0)) {
-            newDebtStartDate = now;
-          } else if (newOutstanding.lte(0)) {
-            newDebtStartDate = null;
-          }
-
-          // Update customer record
-          const updateData = {
-            advanceBalance: newAdvance.toFixed(2),
-            outstandingPayment: newOutstanding.toFixed(2),
-            lastBilledDate: now,
-            debtStartDate: newDebtStartDate,
-          };
-
-          // Maintain Due From/To Date for Outstanding Due
-          if (newOutstanding.gt(0)) {
-            if (currentOutstanding.lte(0) || !lockedCustomer.dueStartDate) {
-              updateData.dueStartDate = periodStartDate;
-              updateData.dueEndDate = periodEndDate;
+            // Smart Wallet Deduction Logic
+            if (currentAdvance.gte(feeAmount)) {
+              // Fully covered by advance wallet (e.g. Advance 1000 - Fee 500 = 500 left)
+              newAdvance = currentAdvance.minus(feeAmount);
+              billingDescription = `Automated Monthly Fee - ${periodName} | Period: ${periodRangeStr} | Deducted रु ${feeAmount.toFixed(2)} from Smart Wallet`;
+            } else if (currentAdvance.gt(0)) {
+              // Partially covered by advance wallet
+              const remainingFee = feeAmount.minus(currentAdvance);
+              newAdvance = new Decimal('0.00');
+              newOutstanding = currentOutstanding.plus(remainingFee);
+              billingDescription = `Automated Monthly Fee - ${periodName} | Period: ${periodRangeStr} | रु ${currentAdvance.toFixed(2)} from Wallet, रु ${remainingFee.toFixed(2)} added to Due`;
             } else {
-              updateData.dueEndDate = periodEndDate;
+              // No advance wallet — full amount added to outstanding due
+              newOutstanding = currentOutstanding.plus(feeAmount);
             }
-          } else {
-            updateData.dueStartDate = null;
-            updateData.dueEndDate = null;
-          }
 
-          // Maintain Advance From/To Date for Smart Wallet
-          if (newAdvance.gt(0)) {
-            if (!lockedCustomer.advanceStartDate) {
-              updateData.advanceStartDate = periodStartDate;
+            billingDescription = billingDescription.slice(0, 255);
+
+            // Track debt start date if customer just went into debt
+            let newDebtStartDate = lockedCustomer.debtStartDate;
+            if (newOutstanding.gt(0) && currentOutstanding.lte(0)) {
+              newDebtStartDate = now;
+            } else if (newOutstanding.lte(0)) {
+              newDebtStartDate = null;
             }
-            if (!lockedCustomer.advanceEndDate) {
+
+            // Update customer record
+            const updateData = {
+              advanceBalance: newAdvance.toFixed(2),
+              outstandingPayment: newOutstanding.toFixed(2),
+              lastBilledDate: now,
+              debtStartDate: newDebtStartDate,
+            };
+
+            // Maintain Due From/To Date for Outstanding Due
+            if (newOutstanding.gt(0)) {
+              if (currentOutstanding.lte(0) || !lockedCustomer.dueStartDate) {
+                updateData.dueStartDate = periodStartDate;
+                updateData.dueEndDate = periodEndDate;
+              } else {
+                updateData.dueEndDate = periodEndDate;
+              }
+            } else {
+              updateData.dueStartDate = null;
+              updateData.dueEndDate = null;
+            }
+
+            // Maintain Advance From/To Date for Smart Wallet
+            if (newAdvance.gt(0)) {
+              const nextMonthYM = addMonthsToYM(curYMD.year, curYMD.month, 1);
+              const nextMonthBounds = getMonthBounds(nextMonthYM.year, nextMonthYM.month, settings.calendarType);
               const remainingMonths = feeAmount.gt(0)
                 ? Math.max(1, Math.ceil(newAdvance.dividedBy(feeAmount).toNumber()))
                 : 1;
-              const endYM = addMonthsToYM(curYMD.year, curYMD.month, remainingMonths - 1);
+              const endYM = addMonthsToYM(nextMonthYM.year, nextMonthYM.month, remainingMonths - 1);
               const endBounds = getMonthBounds(endYM.year, endYM.month, settings.calendarType);
-              updateData.advanceEndDate = endBounds.endDate || periodEndDate;
+
+              if (!lockedCustomer.advanceStartDate || new Date(lockedCustomer.advanceStartDate) <= periodEndDate) {
+                updateData.advanceStartDate = nextMonthBounds.startDate;
+              }
+              if (!lockedCustomer.advanceEndDate || new Date(lockedCustomer.advanceEndDate) < nextMonthBounds.startDate) {
+                updateData.advanceEndDate = endBounds.endDate || nextMonthBounds.endDate;
+              }
+            } else if (currentAdvance.gt(0)) {
+              updateData.advanceStartDate = null;
+              updateData.advanceEndDate = null;
             }
-          } else if (currentAdvance.gt(0)) {
-            updateData.advanceStartDate = null;
-            updateData.advanceEndDate = null;
-          }
 
-          await tx.customer.update({
-            where: { customerId: customer.customerId },
-            data: updateData
-          });
+            await tx.customer.update({
+              where: { customerId: customer.customerId },
+              data: updateData
+            });
 
-          // Create an invoice record in BillingLedger
-          await tx.billingLedger.create({
-            data: {
+            // Create an invoice record in BillingLedger
+            await tx.billingLedger.create({
+              data: {
+                customerId: customer.customerId,
+                date: now,
+                amount: feeAmount.toFixed(2),
+                description: billingDescription,
+              }
+            });
+
+            return {
               customerId: customer.customerId,
-              date: now,
-              amount: feeAmount.toFixed(2),
-              description: billingDescription,
-            }
-          });
+              name: customer.name,
+              feeAmount: feeAmount.toFixed(2),
+              previousDue: currentOutstanding.toFixed(2),
+              newDue: newOutstanding.toFixed(2),
+              previousAdvance: currentAdvance.toFixed(2),
+              newAdvance: newAdvance.toFixed(2),
+            };
+          }, { isolationLevel: 'Serializable', timeout: 15000, maxWait: 5000 });
 
-          totalBilled++;
-          totalBilledAmount = totalBilledAmount.plus(feeAmount);
-          billedDetails.push({
-            customerId: customer.customerId,
-            name: customer.name,
-            feeAmount: feeAmount.toFixed(2),
-            previousDue: currentOutstanding.toFixed(2),
-            newDue: newOutstanding.toFixed(2),
-            previousAdvance: currentAdvance.toFixed(2),
-            newAdvance: newAdvance.toFixed(2),
-          });
+          if (billedItem) {
+            batchBilled++;
+            totalBilled++;
+            totalBilledAmount = totalBilledAmount.plus(feeAmount);
+            billedDetails.push(billedItem);
+          }
+        } catch (custErr) {
+          console.error(`[WORKER: BILLING] Failed to bill customer ${customer.customerId}:`, custErr.message);
         }
-      }, { isolationLevel: 'Serializable' });
+      }
 
-      console.log(`[WORKER: BILLING] Successfully billed batch of ${customersToBill.length} customers.`);
+      console.log(`[WORKER: BILLING] Successfully billed ${batchBilled}/${customersToBill.length} customers in batch.`);
       if (customerId) break;
       cursor = customers[customers.length - 1].customerId;
     }
@@ -452,6 +487,8 @@ async function runBillingCycle(options = {}) {
   } catch (error) {
     console.error(`[WORKER: BILLING] CRITICAL ERROR during mass billing:`, error);
     throw error;
+  } finally {
+    if (isMassRun) isMassBillingRunning = false;
   }
 }
 
