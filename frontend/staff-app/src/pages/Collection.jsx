@@ -467,28 +467,34 @@ export default function Collection() {
               </div>
             );
           })()}
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-              <span className="text-xl font-bold text-slate-400 leading-none">रु</span>
-            </div>
-            <input 
-              type="number" 
-              inputMode="decimal"
-              placeholder="0.00"
-              value={amount}
-              readOnly={!isAdvance}
-              onChange={(e) => {
-                if (!isAdvance) return;
-                setAmount(e.target.value);
-                setSelectedMonths('');
-              }}
-              className={`w-full pl-12 pr-4 py-4 text-2xl font-bold border border-slate-300 rounded-xl transition-all ${
-                !isAdvance
-                  ? 'text-slate-700 bg-slate-100 cursor-not-allowed focus:outline-none'
-                  : 'text-slate-900 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white'
-              }`}
-            />
-          </div>
+          {(() => {
+            const activeFee = Number(customer.increasedFee) > 0 ? Number(customer.increasedFee) : Number(customer.monthlyFee || 0);
+            const isReadOnlyAmount = !isAdvance && activeFee > 0;
+            return (
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <span className="text-xl font-bold text-slate-400 leading-none">रु</span>
+                </div>
+                <input 
+                  type="number" 
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  value={amount}
+                  readOnly={isReadOnlyAmount}
+                  onChange={(e) => {
+                    if (isReadOnlyAmount) return;
+                    setAmount(e.target.value);
+                    setSelectedMonths('');
+                  }}
+                  className={`w-full pl-12 pr-4 py-4 text-2xl font-bold border border-slate-300 rounded-xl transition-all ${
+                    isReadOnlyAmount
+                      ? 'text-slate-700 bg-slate-100 cursor-not-allowed focus:outline-none'
+                      : 'text-slate-900 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white'
+                  }`}
+                />
+              </div>
+            );
+          })()}
 
           {/* Payment Method Selector */}
           <div className="mt-4 pt-4 border-t border-slate-100">

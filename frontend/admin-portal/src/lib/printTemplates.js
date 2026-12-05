@@ -162,7 +162,7 @@ export const generateInvoiceHTML = (tx, settings, customFormatDate) => {
             <div class="mb-1"><strong>Invoice No:</strong> REC-${tx.id}</div>
             <div class="mb-1"><strong>Transaction Date:</strong> ${escapeHTML(formattedDate)}</div>
             ${periodDisplay ? `<div class="mb-1"><strong>Period (अवधि):</strong> ${escapeHTML(periodDisplay)}</div>` : ''}
-            <div class="mb-1"><strong>Payment Method:</strong> ${escapeHTML(tx.paymentMethod)}</div>
+            ${(tx.paymentMethod === 'DIGITAL_GATEWAY' || tx.paymentMethod === 'CASH') ? `<div class="mb-1"><strong>Payment Method:</strong> ${tx.paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : 'Cash'}</div>` : ''}
           </div>
           <div class="text-right">
             <div class="mb-1"><strong>Customer Name:</strong> ${escapeHTML(tx.customer?.name) || 'Cash Customer'}</div>

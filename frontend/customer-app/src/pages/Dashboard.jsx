@@ -79,7 +79,7 @@ export default function Dashboard() {
       tx.date ? new Date(tx.date).toLocaleDateString('en-IN') : 'N/A',
       tx.date ? new Date(tx.date).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) : 'N/A',
       tx.status || 'N/A',
-      tx.paymentMethod || 'N/A'
+      tx.paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : tx.paymentMethod === 'CASH' ? 'Cash' : ''
     ]);
 
     // Combine headers and rows, converting array fields into standard safe CSV syntax
@@ -111,7 +111,7 @@ export default function Dashboard() {
       <tr style="border-bottom: 1px solid #e2e8f0;">
         <td style="padding: 12px; font-size: 13px; color: #1e293b;">${formatDate(tx.date)} ${formatTime(tx.date)}</td>
         <td style="padding: 12px; font-size: 13px; color: #475569; font-family: monospace;">#${tx.id || 'N/A'}</td>
-        <td style="padding: 12px; font-size: 13px; color: #475569;">${tx.paymentMethod}</td>
+        <td style="padding: 12px; font-size: 13px; color: #475569;">${tx.paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : tx.paymentMethod === 'CASH' ? 'Cash' : '-'}</td>
         <td style="padding: 12px; font-size: 13px; font-weight: bold; color: ${tx.status === 'SUCCESSFUL' ? '#16a34a' : '#d97706'}; text-transform: uppercase;">${tx.status}</td>
         <td style="padding: 12px; font-size: 13px; font-weight: bold; text-align: right; color: #0f172a;">Rs. ${formatCurrency(tx.amount)}</td>
       </tr>
@@ -449,9 +449,11 @@ export default function Dashboard() {
                     }`}>
                       {tx.status}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-medium">
-                      {tx.paymentMethod}
-                    </span>
+                    {(tx.paymentMethod === 'DIGITAL_GATEWAY' || tx.paymentMethod === 'CASH') && (
+                      <span className="text-[10px] text-slate-400 font-medium">
+                        {tx.paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : 'Cash'}
+                      </span>
+                    )}
                   </div>
                 </div>
               );

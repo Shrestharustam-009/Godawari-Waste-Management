@@ -872,8 +872,8 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
     const headers = ['Transaction ID', 'Method', 'Source', 'Collected By', 'Date', 'VAT Amount (NPR)', 'Amount (NPR)', 'Cleared Debt (NPR)', 'Smart Wallet (NPR)', 'Note'];
     const rows = filteredTransactions.map(tx => [
       tx.id || 'N/A',
-      tx.paymentMethod,
-      tx.source,
+      tx.paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : tx.paymentMethod === 'CASH' ? 'Cash' : '',
+      tx.source === 'FIELD_APP' ? 'Field' : 'Manual',
       tx.staffName || 'Admin',
       formatDate(tx.date),
       tx.vatAmount || '0.00',
@@ -930,7 +930,7 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
         <tr style="border-bottom: 1px solid #e2e8f0;">
           <td style="padding: 12px; font-size: 13px; color: #1e293b;">${formatDate(tx.date)}</td>
           <td style="padding: 12px; font-size: 13px; color: #475569; font-family: monospace;">#${tx.id || 'N/A'}</td>
-          <td style="padding: 12px; font-size: 13px; color: #475569;">${tx.paymentMethod} · ${tx.source}</td>
+          <td style="padding: 12px; font-size: 13px; color: #475569;">${tx.paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR) · ' : tx.paymentMethod === 'CASH' ? 'Cash · ' : ''}${tx.source === 'FIELD_APP' ? 'Field' : 'Manual'}</td>
           <td style="padding: 12px; font-size: 13px; color: #64748b;">${tx.collectedBy}</td>
           <td style="padding: 12px; text-align: right;">
             <div style="font-size: 11px; color: #64748b; margin-bottom: 2px;">Subtotal: रु ${(Number(tx.amount) - Number(tx.vatAmount)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>

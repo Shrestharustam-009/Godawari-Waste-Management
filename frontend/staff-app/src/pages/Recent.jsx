@@ -169,9 +169,11 @@ export default function Recent() {
                         Printed ×{tx.printCount}
                       </span>
                     )}
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 uppercase">
-                      {tx.paymentMethod}
-                    </span>
+                    {(tx.paymentMethod === 'DIGITAL_GATEWAY' || tx.paymentMethod === 'CASH') && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500">
+                        {tx.paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : 'Cash'}
+                      </span>
+                    )}
                   </div>
                   <span className="text-lg font-black text-emerald-600 flex items-center">
                     <span className="text-sm font-bold mr-1 leading-none">रु</span>

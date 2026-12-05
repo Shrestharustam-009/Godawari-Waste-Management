@@ -225,9 +225,11 @@ export default function Dashboard() {
                               <Clock className="w-3 h-3 mr-1" />
                               {formatSystemDate(tx.date)}
                             </span>
-                            <span className="text-xs font-medium text-slate-400 dark:text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/50 dark:bg-slate-700 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 dark:border-slate-600">
-                              {tx.paymentMethod}
-                            </span>
+                            {(tx.paymentMethod === 'DIGITAL_GATEWAY' || tx.paymentMethod === 'CASH') && (
+                              <span className="text-xs font-medium text-slate-400 dark:text-slate-500 dark:text-slate-300 bg-slate-100 dark:bg-slate-800/50 dark:bg-slate-700 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 dark:border-slate-600">
+                                {tx.paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : 'Cash'}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
