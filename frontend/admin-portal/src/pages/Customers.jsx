@@ -445,6 +445,7 @@ function EditCustomerModal({ isOpen, onClose, customer, onSuccess }) {
     billingCycleDay: '',
     vatNumber: '',
     isActive: true,
+    deactivationReason: '',
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -470,6 +471,7 @@ function EditCustomerModal({ isOpen, onClose, customer, onSuccess }) {
         billingCycleDay: customer.billingCycleDay || '',
         vatNumber: customer.vatNumber || '',
         isActive: customer.isActive ?? true,
+        deactivationReason: customer.deactivationReason || '',
       });
       setError(null);
     }
@@ -508,6 +510,7 @@ function EditCustomerModal({ isOpen, onClose, customer, onSuccess }) {
         outstandingPayment: String(form.outstandingPayment),
         advanceBalance: String(form.advanceBalance),
         billingCycleDay: form.billingCycleDay !== '' ? parseInt(form.billingCycleDay, 10) : null,
+        deactivationReason: form.isActive ? null : (form.deactivationReason?.trim() || null),
         sudoPassword
       };
       if (form.customerId && form.customerId !== customer.customerId) {
@@ -719,6 +722,23 @@ function EditCustomerModal({ isOpen, onClose, customer, onSuccess }) {
             <input type="checkbox" id="isActive" name="isActive" checked={form.isActive} onChange={handleChange} className="w-4 h-4 text-brand-600 border-gray-300 rounded focus:ring-brand-500" />
             <label htmlFor="isActive" className="text-sm font-medium text-slate-700 dark:text-slate-300">Account Active</label>
           </div>
+          {!form.isActive && (
+            <div className="mt-3 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/60">
+              <label htmlFor="deactivationReason" className="block text-xs font-semibold text-red-700 dark:text-red-300 mb-1">
+                Reason for Leaving / Deactivation Note
+              </label>
+              <input
+                type="text"
+                id="deactivationReason"
+                name="deactivationReason"
+                value={form.deactivationReason}
+                onChange={handleChange}
+                maxLength={255}
+                placeholder="e.g., Shifted to another area, requested service stop..."
+                className="w-full px-3 py-2 text-sm rounded-lg border border-red-200 dark:border-red-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-500"
+              />
+            </div>
+          )}
 
           <button
             type="submit"
@@ -1063,6 +1083,12 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
                   <p className="text-sm text-slate-500 dark:text-slate-400">{profile.customerId} · {profile.assignedArea}</p>
                 </div>
               </div>
+              {profile.isActive === false && profile.deactivationReason && (
+                <div className="mb-4 px-3.5 py-2.5 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/60 text-xs text-red-700 dark:text-red-300">
+                  <span className="font-bold">Reason for Leaving: </span>
+                  <span>{profile.deactivationReason}</span>
+                </div>
+              )}
               <div className="mt-5 grid grid-cols-2 gap-4 border-t border-slate-200 dark:border-slate-700 pt-5">
                 <div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Phone</p>
@@ -1301,7 +1327,7 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
                             <div>
                               <div className="flex items-center gap-2 flex-wrap">
                                 <p className="text-sm font-medium text-slate-900 dark:text-white">
-                                  {tx.paymentMethod} · {tx.source}
+                                  {tx.paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : 'Cash'} · {tx.source === 'FIELD_APP' ? 'Field' : 'Manual'}
                                 </p>
                                 {tx.categoryName === 'Festival Bonus Fee' && (
                                   <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">

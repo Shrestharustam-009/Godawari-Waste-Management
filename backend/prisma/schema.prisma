@@ -139,6 +139,7 @@ model Customer {
   lastBilledDate     DateTime? // Prevents double-billing if worker restarts
 
   isActive           Boolean  @default(true)
+  deactivationReason String?  @db.VarChar(255)
 
   // Reverse relations
   incomeEntries      IncomeLedger[]

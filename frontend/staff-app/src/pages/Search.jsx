@@ -131,8 +131,20 @@ export default function Search() {
                     <div className="flex items-center gap-2">
                       <UserCircle className="w-10 h-10 text-slate-300" />
                       <div>
-                        <h3 className="font-bold text-slate-900 leading-tight">{customer.name}</h3>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="font-bold text-slate-900 leading-tight">{customer.name}</h3>
+                          {customer.isActive === false && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 border border-red-200">
+                              Inactive / Left
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-slate-500">{customer.customerId} • {customer.phone}</p>
+                        {customer.isActive === false && customer.deactivationReason && (
+                          <p className="text-[11px] text-red-600 font-medium mt-0.5">
+                            Reason: {customer.deactivationReason}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>

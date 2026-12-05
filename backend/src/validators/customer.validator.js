@@ -362,6 +362,14 @@ const updateCustomerSchema = z.object({
   advanceEndDate: z.preprocess((arg) => (arg === '' ? null : arg), z.coerce.date().nullable().optional()),
 
   isActive: z.boolean().optional(),
+  deactivationReason: z
+    .string()
+    .trim()
+    .max(255, 'Deactivation reason must not exceed 255 characters.')
+    .transform(sanitizeText)
+    .transform((val) => (val === '' ? null : val))
+    .optional()
+    .nullable(),
 }).strict().refine((data) => {
   const hasDebt = data.outstandingPayment && new Decimal(data.outstandingPayment).gt(0);
   const hasAdvance = data.advanceBalance && new Decimal(data.advanceBalance).gt(0);

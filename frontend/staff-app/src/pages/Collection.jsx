@@ -323,8 +323,23 @@ export default function Collection() {
       <div className="p-4 space-y-4">
         {/* Profile Card */}
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
-          <h2 className="text-xl font-bold text-slate-900 mb-1">{customer.name}</h2>
+          <div className="flex items-center justify-between gap-2 flex-wrap mb-1">
+            <h2 className="text-xl font-bold text-slate-900">{customer.name}</h2>
+            {customer.isActive === false && (
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200">
+                Inactive / Left
+              </span>
+            )}
+          </div>
           <p className="text-slate-500 text-sm mb-4">{customer.customerId} • {customer.assignedArea}</p>
+          {customer.isActive === false && (
+            <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
+              <p className="font-bold">Account Deactivated — Collection Disabled</p>
+              {customer.deactivationReason && (
+                <p className="mt-1"><span className="font-semibold">Reason for Leaving:</span> {customer.deactivationReason}</p>
+              )}
+            </div>
+          )}
           
           <div className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-100">
             <div className="bg-red-50 p-3 rounded-xl border border-red-100 col-span-2 sm:col-span-1">
@@ -405,7 +420,12 @@ export default function Collection() {
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-slate-500">Advance Payment</span>
               <button 
-                onClick={() => setIsAdvance(!isAdvance)}
+                onClick={() => {
+                  const nextAdvance = !isAdvance;
+                  setIsAdvance(nextAdvance);
+                  setSelectedMonths('');
+                  setAmount('');
+                }}
                 className={`w-10 h-6 rounded-full transition-colors relative ${isAdvance ? 'bg-emerald-500' : 'bg-slate-300'}`}
               >
                 <div className={`w-4 h-4 bg-white rounded-full absolute top-1 transition-transform ${isAdvance ? 'translate-x-5' : 'translate-x-1'}`} />
@@ -425,10 +445,14 @@ export default function Collection() {
                   onChange={(e) => {
                     const val = e.target.value;
                     setSelectedMonths(val);
-                    if (!val) return;
+                    if (!val) {
+                      setAmount('');
+                      return;
+                    }
                     const m = parseInt(val, 10);
                     if (!isNaN(m) && m >= 1 && m <= 12) {
-                      setAmount((m * activeFee).toFixed(2));
+                      const net = Math.max(0, m * activeFee - Number(discountAmount || 0));
+                      setAmount(net.toFixed(2));
                     }
                   }}
                   className="w-full px-3.5 py-2.5 text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
@@ -452,11 +476,17 @@ export default function Collection() {
               inputMode="decimal"
               placeholder="0.00"
               value={amount}
+              readOnly={!isAdvance}
               onChange={(e) => {
+                if (!isAdvance) return;
                 setAmount(e.target.value);
                 setSelectedMonths('');
               }}
-              className="w-full pl-12 pr-4 py-4 text-2xl font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
+              className={`w-full pl-12 pr-4 py-4 text-2xl font-bold border border-slate-300 rounded-xl transition-all ${
+                !isAdvance
+                  ? 'text-slate-700 bg-slate-100 cursor-not-allowed focus:outline-none'
+                  : 'text-slate-900 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white'
+              }`}
             />
           </div>
 
@@ -512,7 +542,17 @@ export default function Collection() {
                 inputMode="decimal"
                 placeholder="0.00"
                 value={discountAmount}
-                onChange={(e) => setDiscountAmount(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setDiscountAmount(val);
+                  if (!isAdvance && selectedMonths) {
+                    const activeFee = Number(customer.increasedFee) > 0 ? Number(customer.increasedFee) : Number(customer.monthlyFee || 0);
+                    const m = parseInt(selectedMonths, 10);
+                    if (!isNaN(m) && m >= 1 && m <= 12) {
+                      setAmount(Math.max(0, m * activeFee - Number(val || 0)).toFixed(2));
+                    }
+                  }
+                }}
                 className="w-full pl-10 pr-4 py-2.5 text-base font-bold text-slate-900 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
               />
             </div>
@@ -613,7 +653,7 @@ export default function Collection() {
 
         <button 
           onClick={handleReviewClick}
-          disabled={((Number(amount || 0) <= 0) && (Number(bonusFee || 0) <= 0)) || processing}
+          disabled={customer.isActive === false || ((Number(amount || 0) <= 0) && (Number(bonusFee || 0) <= 0)) || processing}
           className="w-full mt-6 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold py-4 rounded-xl shadow-md shadow-emerald-600/20 transition-all disabled:opacity-50"
         >
           {processing ? <Loader2 className="w-6 h-6 animate-spin mx-auto" /> : 'Review Payment'}

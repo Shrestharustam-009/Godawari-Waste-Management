@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { RefreshCcw, Search, Loader2, Download, Printer } from 'lucide-react';
+import { RefreshCcw, Search, Loader2, Download, Printer, Filter, RotateCcw } from 'lucide-react';
 import api from '../api/axios';
 import { useSettings } from '../context/SettingsContext';
 import DatePicker from '../components/DatePicker';
 import { generateSalesReturnHTML, generateSalesReturnRegisterHTML } from '../lib/printTemplates';
+import { matchesBilingualQuery } from '../lib/nepaliSearch';
 
 export default function SalesReturns() {
   const [records, setRecords] = useState([]);
@@ -18,18 +19,33 @@ export default function SalesReturns() {
     printWindow.document.close();
   };
 
-  // Basic date filtering
+  // Search and date filtering
+  const [searchQuery, setSearchQuery] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
-  const totalBase = records.reduce((sum, r) => sum + Math.abs(Number(r.baseAmount || 0)), 0);
-  const totalVat = records.reduce((sum, r) => sum + Math.abs(Number(r.vatAmount || 0)), 0);
-  const totalRefund = records.reduce((sum, r) => sum + Math.abs(Number(r.amount || 0)), 0);
+  const filteredRecords = records.filter((rec) => {
+    if (!searchQuery.trim()) return true;
+    const cnId = `CN-${rec.id}`;
+    const refId = `REC-${rec.returnRefId}`;
+    return matchesBilingualQuery(searchQuery, [
+      cnId,
+      refId,
+      rec.customer?.name,
+      rec.customer?.customerId,
+      rec.customer?.vatNumber,
+      rec.returnReason,
+    ]);
+  });
+
+  const totalBase = filteredRecords.reduce((sum, r) => sum + Math.abs(Number(r.baseAmount || 0)), 0);
+  const totalVat = filteredRecords.reduce((sum, r) => sum + Math.abs(Number(r.vatAmount || 0)), 0);
+  const totalRefund = filteredRecords.reduce((sum, r) => sum + Math.abs(Number(r.amount || 0)), 0);
 
   const handleExportCSV = () => {
     let csv = "data:text/csv;charset=utf-8,";
     csv += "S.N.,Date,Credit Note No,Ref Invoice No,Customer Name,Customer PAN,Reason for Return,Taxable Base (Rs),VAT 13% (Rs),Total Refund (Rs)\n";
-    records.forEach((rec, idx) => {
+    filteredRecords.forEach((rec, idx) => {
       const row = [
         `"${idx + 1}"`,
         `"${formatDate(rec.date)}"`,
@@ -57,7 +73,7 @@ export default function SalesReturns() {
 
   const handlePrintRegister = () => {
     const html = generateSalesReturnRegisterHTML({
-      records,
+      records: filteredRecords,
       startDate,
       endDate,
       settings,
@@ -71,13 +87,13 @@ export default function SalesReturns() {
     printWindow.document.close();
   };
 
-  const fetchReturns = async () => {
+  const fetchReturns = async (overrideStart = startDate, overrideEnd = endDate) => {
     setLoading(true);
     setError(null);
     try {
       const params = {};
-      if (startDate) params.startDate = startDate;
-      if (endDate) params.endDate = endDate;
+      if (overrideStart) params.startDate = overrideStart;
+      if (overrideEnd) params.endDate = overrideEnd;
 
       const res = await api.get('/accounting/sales-returns', { params });
       if (res.data?.success) {
@@ -88,6 +104,13 @@ export default function SalesReturns() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setStartDate('');
+    setEndDate('');
+    fetchReturns('', '');
   };
 
   useEffect(() => {
@@ -128,35 +151,92 @@ export default function SalesReturns() {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row flex-wrap gap-4 items-start sm:items-center shadow-sm justify-between">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 w-full sm:w-auto">
-          <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">Date:</span>
-          <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
-            <div className="border border-slate-300 dark:border-slate-600 rounded-lg h-[40px] w-full sm:w-[140px] bg-white dark:bg-slate-900/50">
-              <DatePicker 
+      <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+        <div className="p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <div className="md:col-span-5">
+            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+              Search Return / Customer
+            </label>
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search CN-ID, REC-ID, customer, PAN..."
+                className="w-full pl-9 pr-3 h-[40px] text-sm rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900/50 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+              />
+            </div>
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+              From Date
+            </label>
+            <div className="border border-slate-300 dark:border-slate-600 rounded-lg h-[40px] w-full bg-white dark:bg-slate-900/50">
+              <DatePicker
                 name="startDate"
-                value={startDate} 
+                value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="h-full w-full"
               />
             </div>
-            <span className="text-slate-400 text-sm hidden sm:inline-block">to</span>
-            <div className="border border-slate-300 dark:border-slate-600 rounded-lg h-[40px] w-full sm:w-[140px] bg-white dark:bg-slate-900/50">
-              <DatePicker 
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">
+              To Date
+            </label>
+            <div className="border border-slate-300 dark:border-slate-600 rounded-lg h-[40px] w-full bg-white dark:bg-slate-900/50">
+              <DatePicker
                 name="endDate"
-                value={endDate} 
+                value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 className="h-full w-full"
               />
             </div>
           </div>
+
+          <div className="md:col-span-3 flex items-center gap-2">
+            <button
+              onClick={() => fetchReturns()}
+              className="flex-1 inline-flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors h-[40px]"
+            >
+              <Filter className="w-4 h-4" />
+              Filter
+            </button>
+            <button
+              onClick={handleResetFilters}
+              title="Reset Filters"
+              className="inline-flex items-center justify-center p-2 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors h-[40px] w-[40px]"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+          </div>
         </div>
-        <button 
-          onClick={fetchReturns}
-          className="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2 rounded-lg text-sm font-medium transition-colors h-[40px] w-full sm:w-auto"
-        >
-          Filter
-        </button>
+
+        <div className="px-4 py-3 bg-slate-50/70 dark:bg-slate-900/40 border-t border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs">
+            <span className="font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Showing Total:</span>
+            <span className="px-2.5 py-1 rounded-md bg-slate-200/80 dark:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold">
+              {filteredRecords.length} {filteredRecords.length === 1 ? 'Return' : 'Returns'}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 text-xs">
+            <div>
+              <span className="text-slate-500 dark:text-slate-400 mr-1">Base:</span>
+              <span className="font-bold text-slate-800 dark:text-slate-200">रु {formatCurrency(totalBase)}</span>
+            </div>
+            <div>
+              <span className="text-slate-500 dark:text-slate-400 mr-1">VAT (13%):</span>
+              <span className="font-bold text-emerald-600 dark:text-emerald-400">रु {formatCurrency(totalVat)}</span>
+            </div>
+            <div className="px-3 py-1 rounded-lg border border-red-200 dark:border-red-800/70 bg-red-50/70 dark:bg-red-900/20">
+              <span className="text-red-700 dark:text-red-300 font-medium mr-1">Total Returned:</span>
+              <span className="font-bold text-red-600 dark:text-red-400">रु {formatCurrency(totalRefund)}</span>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
@@ -184,14 +264,14 @@ export default function SalesReturns() {
                     <span className="text-slate-500 dark:text-slate-400">Loading register...</span>
                   </td>
                 </tr>
-              ) : records.length === 0 ? (
+              ) : filteredRecords.length === 0 ? (
                 <tr>
                   <td colSpan="10" className="text-center py-12 text-slate-500 dark:text-slate-400">
                     No sales returns found for the selected period.
                   </td>
                 </tr>
               ) : (
-                records.map((rec) => (
+                filteredRecords.map((rec) => (
                   <tr key={rec.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="px-3 py-3 text-slate-700 dark:text-slate-300 whitespace-nowrap">{formatDate(rec.date)}</td>
                     <td className="px-3 py-3 text-slate-700 dark:text-slate-300 font-medium">CN-{rec.id}</td>

@@ -62,8 +62,8 @@ async function getAllCustomers(req, res) {
 
     if (isAdmin && statusFilter === 'inactive') {
       where.isActive = false;
-    } else if (isAdmin && statusFilter === 'all') {
-      // Include both active and inactive customers for Admin lookup
+    } else if ((isAdmin && statusFilter === 'all') || (searchQuery && req.user?.role === 'STAFF')) {
+      // Include both active and inactive customers for Admin 'All' or Staff search (so staff see leaving reason)
     } else {
       where.isActive = true;
     }
@@ -81,6 +81,7 @@ async function getAllCustomers(req, res) {
       outstandingPayment: true,
       advanceBalance: true,
       isActive: true,
+      deactivationReason: true,
       createdAt: true,
       debtStartDate: true,
       dueStartDate: true,
@@ -361,7 +362,7 @@ async function getCustomerProfile(req, res) {
       },
     });
 
-    if (!customer || (!customer.isActive && req.user?.role !== 'ADMIN')) {
+    if (!customer || (!customer.isActive && req.user?.role !== 'ADMIN' && req.user?.role !== 'STAFF')) {
       return res.status(404).json({
         success: false,
         error: `Customer '${customerId}' not found or has been deactivated.`,
@@ -375,6 +376,7 @@ async function getCustomerProfile(req, res) {
       customerId: customer.customerId,
       name: customer.name,
       isActive: customer.isActive,
+      deactivationReason: customer.deactivationReason || null,
       phone: customer.phone,
       assignedArea: customer.assignedArea,
       vatNumber: customer.vatNumber,
@@ -503,7 +505,7 @@ async function updateCustomer(req, res) {
       return res.status(400).json({ success: false, errors });
     }
 
-    const { name, phone, assignedArea, vatNumber, monthlyFee, increasedFee, festivalBonus, billingCycleDay, outstandingPayment, advanceBalance, dueStartDate, dueEndDate, advanceStartDate, advanceEndDate, isActive, sudoPassword, newCustomerId } = parseResult.data;
+    const { name, phone, assignedArea, vatNumber, monthlyFee, increasedFee, festivalBonus, billingCycleDay, outstandingPayment, advanceBalance, dueStartDate, dueEndDate, advanceStartDate, advanceEndDate, isActive, deactivationReason, sudoPassword, newCustomerId } = parseResult.data;
 
     // Verify sudo password
     const isPasswordValid = await bcrypt.compare(sudoPassword, adminUser.passwordHash);
@@ -526,7 +528,15 @@ async function updateCustomer(req, res) {
     if (advanceStartDate !== undefined) updateData.advanceStartDate = advanceStartDate;
     if (advanceEndDate !== undefined) updateData.advanceEndDate = advanceEndDate;
     if (billingCycleDay !== undefined) updateData.billingCycleDay = billingCycleDay;
-    if (isActive !== undefined) updateData.isActive = isActive;
+    if (isActive !== undefined) {
+      updateData.isActive = isActive;
+      if (isActive === true) {
+        updateData.deactivationReason = null;
+      }
+    }
+    if (deactivationReason !== undefined && isActive !== true) {
+      updateData.deactivationReason = deactivationReason || null;
+    }
     
     if (newCustomerId && newCustomerId !== customerId) {
       const existing = await prisma.customer.findUnique({ where: { customerId: newCustomerId } });
@@ -573,6 +583,7 @@ async function updateCustomer(req, res) {
         outstandingPayment: updatedCustomer.outstandingPayment.toString(),
         advanceBalance: updatedCustomer.advanceBalance.toString(),
         isActive: updatedCustomer.isActive,
+        deactivationReason: updatedCustomer.deactivationReason || null,
         debtStartDate: updatedCustomer.debtStartDate,
         dueStartDate: updatedCustomer.dueStartDate,
         dueEndDate: updatedCustomer.dueEndDate,
