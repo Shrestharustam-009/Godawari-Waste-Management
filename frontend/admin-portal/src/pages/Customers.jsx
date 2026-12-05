@@ -1327,7 +1327,7 @@ function CustomerProfile({ customerId, onClose, onReturnTx }) {
                             <div>
                               <div className="flex items-center gap-2 flex-wrap">
                                 <p className="text-sm font-medium text-slate-900 dark:text-white">
-                                  {tx.paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : 'Cash'} · {tx.source === 'FIELD_APP' ? 'Field' : 'Manual'}
+                                  {tx.paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR) · ' : tx.paymentMethod === 'CASH' ? 'Cash · ' : ''}{tx.source === 'FIELD_APP' ? 'Field' : 'Manual'}
                                 </p>
                                 {tx.categoryName === 'Festival Bonus Fee' && (
                                   <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30">

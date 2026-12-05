@@ -217,7 +217,7 @@ model IncomeLedger {
   baseAmount      Decimal       @db.Decimal(10, 2) // Revenue excl. VAT
   vatRate         Decimal       @default(0.00) @db.Decimal(5, 2) // User defined VAT rate
   vatAmount       Decimal       @db.Decimal(10, 2) // VAT component
-  paymentMethod   PaymentMethod
+  paymentMethod   PaymentMethod?
   source          IncomeSource
   status          PaymentStatus @default(SUCCESSFUL)
 

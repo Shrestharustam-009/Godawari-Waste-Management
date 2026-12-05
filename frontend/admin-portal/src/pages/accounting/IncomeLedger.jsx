@@ -70,7 +70,7 @@ function AddCategoryModal({ isOpen, onClose, onSuccess, type }) {
 
 function LogIncomeModal({ isOpen, onClose, onSuccess, categories }) {
   const [form, setForm] = useState({ 
-    amount: '', categoryId: '', subCategory: '', transactionDate: new Date().toISOString().split('T')[0], notes: ''
+    amount: '', categoryId: '', subCategory: '', paymentMethod: 'CASH', transactionDate: new Date().toISOString().split('T')[0], notes: ''
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -83,13 +83,14 @@ function LogIncomeModal({ isOpen, onClose, onSuccess, categories }) {
         amount: Number(form.amount),
         categoryId: Number(form.categoryId),
         subCategory: form.subCategory,
+        paymentMethod: form.paymentMethod,
         date: new Date(form.transactionDate).toISOString(),
         notes: form.notes,
       };
       
       const res = await api.post('/accounting/income', payload);
       if (res.data?.success) {
-        setForm({ amount: '', categoryId: '', subCategory: '', transactionDate: new Date().toISOString().split('T')[0], notes: '' });
+        setForm({ amount: '', categoryId: '', subCategory: '', paymentMethod: 'CASH', transactionDate: new Date().toISOString().split('T')[0], notes: '' });
         onSuccess();
         onClose();
       }
@@ -125,6 +126,13 @@ function LogIncomeModal({ isOpen, onClose, onSuccess, categories }) {
           <div>
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Sub-Category (Optional)</label>
             <input type="text" value={form.subCategory} onChange={e => setForm({...form, subCategory: e.target.value})} className={inputClass} />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Payment Method</label>
+            <select value={form.paymentMethod} onChange={e => setForm({...form, paymentMethod: e.target.value})} className={inputClass}>
+              <option value="CASH">Cash</option>
+              <option value="DIGITAL_GATEWAY">Online (QR)</option>
+            </select>
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Transaction Date</label>
@@ -165,6 +173,7 @@ export default function IncomeLedger() {
   const [toastMessage, setToastMessage] = useState(null);
 
   const [filterType, setFilterType] = useState('ALL'); // ALL | MANUAL_ENTRY | FIELD_APP
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState('ALL'); // ALL | CASH | DIGITAL_GATEWAY
   const [staffFilter, setStaffFilter] = useState('ALL');
   const [staffList, setStaffList] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -290,9 +299,10 @@ export default function IncomeLedger() {
   const filteredEntries = useMemo(() => {
     return entries.filter(tx => {
       const matchType = filterType === 'ALL' ? true : tx.source === filterType;
+      const matchPaymentMethod = paymentMethodFilter === 'ALL' ? true : tx.paymentMethod === paymentMethodFilter;
       const matchStaff = staffFilter === 'ALL' ? true : String(tx.collectedById) === String(staffFilter);
       const q = searchQuery.trim();
-      if (!q) return matchType && matchStaff;
+      if (!q) return matchType && matchPaymentMethod && matchStaff;
 
       const matchSearch = matchesBilingualQuery(
         [
@@ -312,9 +322,9 @@ export default function IncomeLedger() {
         q
       );
 
-      return matchType && matchStaff && matchSearch;
+      return matchType && matchPaymentMethod && matchStaff && matchSearch;
     });
-  }, [entries, filterType, staffFilter, searchQuery, formatDate]);
+  }, [entries, filterType, paymentMethodFilter, staffFilter, searchQuery, formatDate]);
 
   const summaryTotals = useMemo(() => {
     return filteredEntries.reduce(
@@ -337,6 +347,7 @@ export default function IncomeLedger() {
   const handleResetFilter = () => {
     setSearchQuery('');
     setFilterType('ALL');
+    setPaymentMethodFilter('ALL');
     setStaffFilter('ALL');
     const resetRange = {
       startDate: new Date(new Date().setDate(1)).toISOString().split('T')[0],
@@ -359,7 +370,7 @@ export default function IncomeLedger() {
       tx.baseAmount,
       tx.vatAmount,
       tx.amount,
-      tx.paymentMethod || '-',
+      tx.paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : tx.paymentMethod === 'CASH' ? 'Cash' : '',
       `"${(tx.note || '').replace(/"/g, '""')}"`
     ]);
     const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
@@ -428,7 +439,7 @@ export default function IncomeLedger() {
           </div>
 
           {/* Main Filter Grid (Styled exactly like Sales Register) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end pt-2 border-t border-slate-200 dark:border-slate-700/50">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end pt-2 border-t border-slate-200 dark:border-slate-700/50">
             <div className="lg:col-span-1">
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase mb-1">
                 Search Invoice / Customer
@@ -464,6 +475,21 @@ export default function IncomeLedger() {
                   ))}
                 </select>
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase mb-1">
+                Payment Method
+              </label>
+              <select
+                value={paymentMethodFilter}
+                onChange={(e) => setPaymentMethodFilter(e.target.value)}
+                className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-brand-500 outline-none h-[38px]"
+              >
+                <option value="ALL">All Methods</option>
+                <option value="CASH">Cash</option>
+                <option value="DIGITAL_GATEWAY">Online (QR)</option>
+              </select>
             </div>
 
             <div>
@@ -602,13 +628,15 @@ export default function IncomeLedger() {
                           }`}>
                             {tx.source === 'FIELD_APP' ? 'Field' : 'Manual'}
                           </span>
-                          <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                            tx.paymentMethod === 'DIGITAL_GATEWAY'
-                              ? 'bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-900/30 dark:text-purple-300 dark:border-purple-800'
-                              : 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800'
-                          }`}>
-                            {tx.paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : 'Cash'}
-                          </span>
+                          {(tx.paymentMethod === 'CASH' || tx.paymentMethod === 'DIGITAL_GATEWAY') && (
+                            <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                              tx.paymentMethod === 'DIGITAL_GATEWAY'
+                                ? 'bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-900/30 dark:text-purple-300 dark:border-purple-800'
+                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800'
+                            }`}>
+                              {tx.paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : 'Cash'}
+                            </span>
+                          )}
                         </div>
                         <span className="text-[11px] text-slate-600 dark:text-slate-300 font-medium flex items-center gap-1">
                           <User className="w-3 h-3 text-slate-400" />

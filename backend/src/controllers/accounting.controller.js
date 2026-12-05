@@ -83,7 +83,8 @@ async function getAllCategories(req, res) {
 async function logManualIncome(req, res) {
   try {
     // Re-use or define local safe parse if schema changes. Assuming original schema works.
-    const { amount, categoryId, subCategory, date, notes, customerId } = req.body;
+    const { amount, categoryId, subCategory, date, notes, customerId, paymentMethod } = req.body;
+    const resolvedPaymentMethod = paymentMethod === 'DIGITAL_GATEWAY' ? 'DIGITAL_GATEWAY' : 'CASH';
     
     if (!amount || !categoryId || !date) {
       return res.status(400).json({ success: false, error: 'Missing required fields' });
@@ -162,7 +163,7 @@ async function logManualIncome(req, res) {
           baseAmount: baseAmount.toFixed(2),
           vatRate: vatRate.toFixed(2),
           vatAmount: vatAmount.toFixed(2),
-          paymentMethod: 'CASH', 
+          paymentMethod: resolvedPaymentMethod,
           source: category.name === 'Monthly Collection Fee' ? 'FIELD_APP' : 'MANUAL_ENTRY',
           status: 'SUCCESSFUL',
           customerId: resolvedCustomerId,
