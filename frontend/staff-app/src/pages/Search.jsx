@@ -52,7 +52,7 @@ export default function Search() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.get(`/customers?search=${encodeURIComponent(searchQuery)}`);
+      const res = await api.get(`/customers?search=${encodeURIComponent(searchQuery)}&status=all`);
       if (res.data?.success) {
         setResults(res.data.data || []);
       }
