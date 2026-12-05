@@ -24,18 +24,18 @@ export default function SalesReturns() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
-  const filteredRecords = records.filter((rec) => {
+  const filteredRecords = (Array.isArray(records) ? records : []).filter((rec) => {
     if (!searchQuery.trim()) return true;
     const cnId = `CN-${rec.id}`;
     const refId = `REC-${rec.returnRefId}`;
-    return matchesBilingualQuery(searchQuery, [
+    return matchesBilingualQuery([
       cnId,
       refId,
       rec.customer?.name,
       rec.customer?.customerId,
       rec.customer?.vatNumber,
       rec.returnReason,
-    ]);
+    ], searchQuery);
   });
 
   const totalBase = filteredRecords.reduce((sum, r) => sum + Math.abs(Number(r.baseAmount || 0)), 0);
