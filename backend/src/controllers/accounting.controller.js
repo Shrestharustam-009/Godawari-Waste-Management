@@ -640,7 +640,7 @@ async function getFinancialStatements(req, res) {
       where: { date: dateFilter, isDeleted: false, status: 'SUCCESSFUL' },
       include: {
         incomeCategory: true,
-        customer: { select: { name: true, vatNumber: true, assignedArea: true } },
+        customer: { select: { customerId: true, name: true, vatNumber: true, assignedArea: true } },
         collectedBy: { select: { id: true, name: true, role: true } },
       },
       orderBy: { date: 'desc' }

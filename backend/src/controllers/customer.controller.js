@@ -120,8 +120,22 @@ async function getAllCustomers(req, res) {
         },
       });
 
+      const qLower = searchQuery.toLowerCase();
       const matchedIds = candidates
         .filter((c) => matchesBilingualQuery([c.customerId, c.name, c.phone, c.assignedArea], searchQuery))
+        .map((c, idx) => {
+          const idLower = String(c.customerId || '').toLowerCase();
+          const nameLower = String(c.name || '').toLowerCase();
+          const phoneLower = String(c.phone || '').toLowerCase();
+          let score = 10;
+          if (idLower === qLower) score = 100;
+          else if (idLower.startsWith(qLower)) score = 80;
+          else if (idLower.includes(qLower)) score = 60;
+          else if (nameLower.startsWith(qLower) || phoneLower.startsWith(qLower)) score = 50;
+          else if (nameLower.includes(qLower) || phoneLower.includes(qLower)) score = 30;
+          return { customerId: c.customerId, score, idx };
+        })
+        .sort((a, b) => (b.score - a.score) || (a.idx - b.idx))
         .map((c) => c.customerId);
 
       totalCount = matchedIds.length;

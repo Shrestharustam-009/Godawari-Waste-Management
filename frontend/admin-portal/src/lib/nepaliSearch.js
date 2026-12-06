@@ -180,9 +180,16 @@ export function toPhoneticKey(input) {
   return s;
 }
 
+function matchesWordPrefixOrLongSubstring(words, text, token) {
+  if (!token) return false;
+  if (words.some((w) => w.startsWith(token))) return true;
+  if (token.length >= 4 && text.includes(token)) return true;
+  return false;
+}
+
 /**
  * Returns true if every whitespace-separated token in `query` matches at least one
- * field in `fields` via direct substring, Romanized Devanagari, or phonetic key.
+ * field in `fields` via direct substring, Romanized Devanagari word-prefix, or phonetic word-prefix.
  */
 export function matchesBilingualQuery(fields = [], query = '') {
   const q = String(query || '').trim();
@@ -195,10 +202,15 @@ export function matchesBilingualQuery(fields = [], query = '') {
     .filter((f) => f !== null && f !== undefined && f !== '')
     .map((f) => {
       const raw = String(f);
+      const lower = raw.toLowerCase();
+      const roman = devanagariToRoman(raw);
+      const phonetic = toPhoneticKey(raw);
       return {
-        lower: raw.toLowerCase(),
-        roman: devanagariToRoman(raw),
-        phonetic: toPhoneticKey(raw),
+        lower,
+        roman,
+        romanWords: roman.split(/\s+/).filter(Boolean),
+        phonetic,
+        phoneticWords: phonetic.split(/\s+/).filter(Boolean),
       };
     });
 
@@ -210,8 +222,8 @@ export function matchesBilingualQuery(fields = [], query = '') {
 
     return preparedFields.some((f) => {
       if (f.lower.includes(token)) return true;
-      if (tokenRoman && f.roman.includes(tokenRoman)) return true;
-      if (tokenPhonetic && tokenPhonetic.length >= 2 && f.phonetic.includes(tokenPhonetic)) return true;
+      if (matchesWordPrefixOrLongSubstring(f.romanWords, f.roman, tokenRoman)) return true;
+      if (tokenPhonetic && tokenPhonetic.length >= 2 && matchesWordPrefixOrLongSubstring(f.phoneticWords, f.phonetic, tokenPhonetic)) return true;
       return false;
     });
   });
