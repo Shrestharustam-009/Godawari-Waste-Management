@@ -155,13 +155,14 @@ export function toPhoneticKey(input) {
   if (!s) return '';
 
   s = s
+    .replace(/ksh/g, 'c')
+    .replace(/x/g, 'c')
     .replace(/ph/g, 'p')
     .replace(/f/g, 'p')
     .replace(/[vw]/g, 'b')
     .replace(/sh/g, 's')
     .replace(/chh/g, 'c')
     .replace(/ch/g, 'c')
-    .replace(/x/g, 'ks')
     .replace(/z/g, 'j')
     .replace(/q/g, 'k')
     .replace(/th/g, 't')
@@ -173,11 +174,21 @@ export function toPhoneticKey(input) {
     .replace(/ee/g, 'i')
     .replace(/oo/g, 'u')
     .replace(/aa/g, 'a')
-    .replace(/ri/g, 'r');
+    .replace(/ri/g, 'r')
+    .replace(/ey\b/g, 'e')
+    .replace(/([bcdfghjklmnpqrstvwxz])y\b/g, '$1i');
 
   s = s.replace(/([a-z0-9])\1+/g, '$1');
   s = s.replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
   return s;
+}
+
+function toSchwaDroppedKey(phonetic) {
+  if (!phonetic) return '';
+  return phonetic
+    .split(/\s+/)
+    .map((w) => (w.length >= 4 ? w[0] + w.slice(1).replace(/a/g, '') : w))
+    .join(' ');
 }
 
 function matchesWordPrefixOrLongSubstring(words, text, token) {
@@ -189,7 +200,8 @@ function matchesWordPrefixOrLongSubstring(words, text, token) {
 
 /**
  * Returns true if every whitespace-separated token in `query` matches at least one
- * field in `fields` via direct substring, Romanized Devanagari word-prefix, or phonetic word-prefix.
+ * field in `fields` via direct substring, compact ID/phone match, Romanized Devanagari word-prefix,
+ * or phonetic/schwa-normalized word-prefix.
  */
 export function matchesBilingualQuery(fields = [], query = '') {
   const q = String(query || '').trim();
@@ -203,27 +215,36 @@ export function matchesBilingualQuery(fields = [], query = '') {
     .map((f) => {
       const raw = String(f);
       const lower = raw.toLowerCase();
+      const compact = lower.replace(/[^a-z0-9\u0900-\u097f]/g, '');
       const roman = devanagariToRoman(raw);
       const phonetic = toPhoneticKey(raw);
+      const skeleton = toSchwaDroppedKey(phonetic);
       return {
         lower,
+        compact,
         roman,
         romanWords: roman.split(/\s+/).filter(Boolean),
         phonetic,
         phoneticWords: phonetic.split(/\s+/).filter(Boolean),
+        skeleton,
+        skeletonWords: skeleton.split(/\s+/).filter(Boolean),
       };
     });
 
   if (preparedFields.length === 0) return false;
 
   return tokens.every((token) => {
+    const tokenCompact = token.replace(/[^a-z0-9\u0900-\u097f]/g, '');
     const tokenRoman = devanagariToRoman(token);
     const tokenPhonetic = toPhoneticKey(token);
+    const tokenSkeleton = toSchwaDroppedKey(tokenPhonetic);
 
     return preparedFields.some((f) => {
       if (f.lower.includes(token)) return true;
+      if (tokenCompact.length >= 2 && f.compact.includes(tokenCompact)) return true;
       if (matchesWordPrefixOrLongSubstring(f.romanWords, f.roman, tokenRoman)) return true;
       if (tokenPhonetic && tokenPhonetic.length >= 2 && matchesWordPrefixOrLongSubstring(f.phoneticWords, f.phonetic, tokenPhonetic)) return true;
+      if (tokenSkeleton && tokenSkeleton.length >= 4 && matchesWordPrefixOrLongSubstring(f.skeletonWords, f.skeleton, tokenSkeleton)) return true;
       return false;
     });
   });
