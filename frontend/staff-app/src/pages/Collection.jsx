@@ -675,32 +675,68 @@ export default function Collection() {
             <h3 className="text-xl font-bold text-slate-900 mb-2">Confirm Collection</h3>
             <p className="text-slate-500 mb-6">Confirm Payment: Are you sure Rs. {amount || '0.00'} {Number(bonusFee || 0) > 0 ? `(+ Rs. ${bonusFee} Bonus)` : ''} is the correct amount?</p>
             
-            <div className="bg-slate-50 rounded-xl p-4 mb-6 border border-slate-200">
-              <div className="flex justify-between mb-2">
+            <div className="bg-slate-50 rounded-xl p-4 mb-6 border border-slate-200 space-y-2 text-sm">
+              <div className="flex justify-between">
                 <span className="text-slate-500 font-medium">Customer</span>
                 <span className="text-slate-900 font-bold">{customer.name}</span>
               </div>
-              <div className="flex justify-between mb-2">
+              <div className="flex justify-between">
                 <span className="text-slate-500 font-medium">Method</span>
                 <span className="text-slate-900 font-bold">
                   {paymentMethod === 'DIGITAL_GATEWAY' ? 'Online (QR)' : 'Cash'}
                 </span>
               </div>
-              {Number(discountAmount || 0) > 0 && (
-                <div className="flex justify-between mb-2 text-emerald-700">
-                  <span className="font-medium">Discount</span>
-                  <span className="font-bold">रु {formatCurrency(discountAmount)}</span>
-                </div>
-              )}
+              {(() => {
+                const feePaid = Number(amount || 0);
+                const disc = Number(discountAmount || 0);
+                const totalCredit = feePaid + disc;
+                const currentDebt = Number(customer.outstandingPayment || 0);
+                const debtCleared = Math.min(currentDebt, totalCredit);
+                const addedToAdvance = isAdvance ? Math.max(0, totalCredit - currentDebt) : 0;
+                return (
+                  <>
+                    {feePaid > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-slate-500 font-medium">Fee Paid</span>
+                        <span className="text-slate-900 font-bold">रु {formatCurrency(feePaid)}</span>
+                      </div>
+                    )}
+                    {disc > 0 && (
+                      <>
+                        <div className="flex justify-between text-emerald-700">
+                          <span className="font-medium">Discount Applied</span>
+                          <span className="font-bold">+ रु {formatCurrency(disc)}</span>
+                        </div>
+                        <div className="flex justify-between text-slate-700 pt-1 border-t border-slate-200/70">
+                          <span className="font-semibold">Total Account Credit</span>
+                          <span className="font-bold">रु {formatCurrency(totalCredit)}</span>
+                        </div>
+                      </>
+                    )}
+                    {debtCleared > 0 && (
+                      <div className="flex justify-between text-slate-600">
+                        <span className="font-medium">Debt Cleared</span>
+                        <span className="font-bold">रु {formatCurrency(debtCleared)}</span>
+                      </div>
+                    )}
+                    {addedToAdvance > 0 && (
+                      <div className="flex justify-between text-blue-700">
+                        <span className="font-medium">Added to Smart Wallet</span>
+                        <span className="font-bold">रु {formatCurrency(addedToAdvance)}</span>
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
               {Number(bonusFee) > 0 && (
-                <div className="flex justify-between mb-2 text-amber-600">
+                <div className="flex justify-between text-amber-600">
                   <span className="font-medium">Bonus Fee</span>
                   <span className="font-bold">रु {formatCurrency(bonusFee)}</span>
                 </div>
               )}
               <div className="flex justify-between pt-2 mt-2 border-t border-slate-200">
-                <span className="text-slate-500 font-medium">Total Collected</span>
-                <span className="text-emerald-600 font-black text-lg">रु {formatCurrency(Number(amount) + Number(bonusFee || 0))}</span>
+                <span className="text-slate-700 font-semibold">Total Cash/QR Collected</span>
+                <span className="text-emerald-600 font-black text-lg">रु {formatCurrency(Number(amount || 0) + Number(bonusFee || 0))}</span>
               </div>
             </div>
 
