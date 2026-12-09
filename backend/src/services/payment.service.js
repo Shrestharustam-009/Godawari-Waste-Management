@@ -251,9 +251,9 @@ async function processFieldPayment({
     const previousAdvance = new Decimal(customer.advanceBalance.toString());
 
     // ── 5c. SMART WALLET & DISCOUNT ROUTING LOGIC ──
-    if (discount.gt(previousOutstanding)) {
+    if (!isAdvancePayment && discount.gt(previousOutstanding)) {
       throw Object.assign(
-        new Error(`Discount of रु ${discount.toFixed(2)} cannot exceed customer outstanding debt of रु ${previousOutstanding.toFixed(2)}.`),
+        new Error(`Discount of रु ${discount.toFixed(2)} cannot exceed customer outstanding debt of रु ${previousOutstanding.toFixed(2)} unless Advance Payment is enabled.`),
         { code: 'INVALID_DISCOUNT' }
       );
     }

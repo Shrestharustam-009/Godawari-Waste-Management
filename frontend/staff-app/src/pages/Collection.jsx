@@ -535,7 +535,9 @@ export default function Collection() {
               </label>
               {Number(discountAmount || 0) > 0 && (
                 <span className="text-xs font-bold text-emerald-700">
-                  Total Debt Cleared: रु {formatCurrency(Math.min(Number(customer.outstandingPayment || 0), Number(amount || 0) + Number(discountAmount || 0)))}
+                  {isAdvance && (Number(amount || 0) + Number(discountAmount || 0)) > Number(customer.outstandingPayment || 0)
+                    ? `Total Credited: रु ${formatCurrency(Number(amount || 0) + Number(discountAmount || 0))}`
+                    : `Total Debt Cleared: रु ${formatCurrency(Math.min(Number(customer.outstandingPayment || 0), Number(amount || 0) + Number(discountAmount || 0)))}`}
                 </span>
               )}
             </div>
