@@ -89,7 +89,7 @@ export default function VatRegister() {
       const row = [
         `"${idx + 1}"`,
         `"${formatDate(rec.date)}"`,
-        `"REC-${rec.id}"`,
+        `"REC-${rec.id}${rec.bonusReceiptId ? ` + REC-${rec.bonusReceiptId}` : ''}"`,
         `"${(rec.customer?.name || 'Cash Customer').replace(/"/g, '""')}"`,
         `"${rec.customer?.vatNumber || '-'}"`,
         `"${Number(rec.amount || 0).toFixed(2)}"`,
@@ -256,7 +256,19 @@ export default function VatRegister() {
                   <tr key={rec.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="px-4 py-3 text-slate-500 dark:text-slate-400 text-xs text-center">{idx + 1}</td>
                     <td className="px-4 py-3 text-slate-700 dark:text-slate-300 whitespace-nowrap text-xs">{formatDate(rec.date)}</td>
-                    <td className="px-4 py-3 text-slate-900 dark:text-white font-mono text-xs font-semibold">REC-{rec.id}</td>
+                    <td className="px-4 py-3 text-slate-900 dark:text-white font-mono text-xs font-semibold">
+                      <div>REC-{rec.id}</div>
+                      {rec.bonusReceiptId && (
+                        <div className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                          + REC-{rec.bonusReceiptId} (Bonus)
+                        </div>
+                      )}
+                      {Number(rec.printCount || 0) > 0 && (
+                        <div className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                          Printed ({rec.printCount})
+                        </div>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-slate-800 dark:text-slate-200 font-medium">{rec.customer?.name}</td>
                     <td className="px-4 py-3 text-slate-700 dark:text-slate-300 font-mono text-xs">{rec.customer?.vatNumber || '-'}</td>
                     <td className="px-4 py-3 text-slate-900 dark:text-white font-semibold text-right">Rs. {formatCurrency(rec.amount)}</td>

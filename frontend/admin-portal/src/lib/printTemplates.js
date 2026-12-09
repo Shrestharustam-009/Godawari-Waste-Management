@@ -508,7 +508,7 @@ export const generateVatRegisterHTML = ({ records = [], startDate = '', endDate 
     <tr>
       <td style="text-align: center;">${index + 1}</td>
       <td>${escapeHTML(formatDate(rec.date))}</td>
-      <td style="font-family: monospace;">REC-${rec.id}</td>
+      <td style="font-family: monospace;">REC-${rec.id}${rec.bonusReceiptId ? ` + REC-${rec.bonusReceiptId}` : ''}</td>
       <td>${escapeHTML(rec.customer?.name || 'Cash Customer')}</td>
       <td style="font-family: monospace;">${escapeHTML(rec.customer?.vatNumber || '-')}</td>
       <td>Waste Collection Service</td>
