@@ -97,18 +97,27 @@ export default function Collection() {
     return Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   };
 
+  const netFeeAmount = isAdvance
+    ? Math.max(0, Number(amount || 0) - Number(discountAmount || 0))
+    : Number(amount || 0);
+
   const handleReviewClick = () => {
-    const amt = Number(amount || 0);
+    const rawAmt = Number(amount || 0);
+    const amt = netFeeAmount;
     const disc = Number(discountAmount || 0);
     const bns = Number(bonusFee || 0);
-    if (amt < 0 || disc < 0 || bns < 0) return;
+    if (rawAmt < 0 || disc < 0 || bns < 0) return;
+    if (isAdvance && disc > rawAmt) {
+      setError(`Discount (रु ${formatCurrency(disc)}) cannot exceed entered amount (रु ${formatCurrency(rawAmt)}).`);
+      return;
+    }
     if (amt === 0 && bns === 0) {
       setError('Please enter an amount to collect or festival bonus fee.');
       return;
     }
 
     const totalDebt = Number(customer.outstandingPayment || 0);
-    if (disc > totalDebt) {
+    if (!isAdvance && disc > totalDebt) {
       setError(`Discount (रु ${formatCurrency(disc)}) cannot exceed total debt (रु ${formatCurrency(totalDebt)}).`);
       return;
     }
@@ -134,7 +143,7 @@ export default function Collection() {
 
     const payload = {
       customerId: customerId,
-      amount: Number(amount || 0).toFixed(2),
+      amount: netFeeAmount.toFixed(2),
       isAdvancePayment: isAdvance,
       paymentMethod,
       incomeCategoryId: categoryId,
@@ -292,7 +301,7 @@ export default function Collection() {
         <Invoice 
           customer={customer}
           staffName={user?.name || user?.username}
-          amount={amount}
+          amount={receiptData?.amountCollected ?? netFeeAmount}
           date={new Date().toISOString()}
           receiptNo={receiptData?.incomeId ? `REC-${receiptData.incomeId}` : `REC-${Date.now()}`}
           paymentForStartDate={paymentForStartDate}
@@ -535,8 +544,8 @@ export default function Collection() {
               </label>
               {Number(discountAmount || 0) > 0 && (
                 <span className="text-xs font-bold text-emerald-700">
-                  {isAdvance && (Number(amount || 0) + Number(discountAmount || 0)) > Number(customer.outstandingPayment || 0)
-                    ? `Total Credited: रु ${formatCurrency(Number(amount || 0) + Number(discountAmount || 0))}`
+                  {isAdvance
+                    ? `Net Payable: रु ${formatCurrency(netFeeAmount)} (Credit: रु ${formatCurrency(Number(amount || 0))})`
                     : `Total Debt Cleared: रु ${formatCurrency(Math.min(Number(customer.outstandingPayment || 0), Number(amount || 0) + Number(discountAmount || 0)))}`}
                 </span>
               )}
@@ -673,7 +682,7 @@ export default function Collection() {
         <div className="fixed inset-0 z-50 flex flex-col justify-end bg-black/60 backdrop-blur-sm transition-all">
           <div className="bg-white rounded-t-3xl p-6 pb-safe animate-in slide-in-from-bottom duration-300">
             <h3 className="text-xl font-bold text-slate-900 mb-2">Confirm Collection</h3>
-            <p className="text-slate-500 mb-6">Confirm Payment: Are you sure Rs. {amount || '0.00'} {Number(bonusFee || 0) > 0 ? `(+ Rs. ${bonusFee} Bonus)` : ''} is the correct amount?</p>
+            <p className="text-slate-500 mb-6">Confirm Payment: Are you sure Rs. {netFeeAmount.toFixed(2)} {Number(bonusFee || 0) > 0 ? `(+ Rs. ${bonusFee} Bonus)` : ''} is the correct amount?</p>
             
             <div className="bg-slate-50 rounded-xl p-4 mb-6 border border-slate-200 space-y-2 text-sm">
               <div className="flex justify-between">
@@ -687,7 +696,7 @@ export default function Collection() {
                 </span>
               </div>
               {(() => {
-                const feePaid = Number(amount || 0);
+                const feePaid = netFeeAmount;
                 const disc = Number(discountAmount || 0);
                 const totalCredit = feePaid + disc;
                 const currentDebt = Number(customer.outstandingPayment || 0);
@@ -736,7 +745,7 @@ export default function Collection() {
               )}
               <div className="flex justify-between pt-2 mt-2 border-t border-slate-200">
                 <span className="text-slate-700 font-semibold">Total Cash/QR Collected</span>
-                <span className="text-emerald-600 font-black text-lg">रु {formatCurrency(Number(amount || 0) + Number(bonusFee || 0))}</span>
+                <span className="text-emerald-600 font-black text-lg">रु {formatCurrency(netFeeAmount + Number(bonusFee || 0))}</span>
               </div>
             </div>
 
