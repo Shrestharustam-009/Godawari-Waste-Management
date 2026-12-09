@@ -249,7 +249,7 @@ export default function Collection() {
           <CheckCircle2 className="w-10 h-10 text-emerald-600" />
         </div>
         <h2 className="text-2xl font-bold text-slate-900 mb-2">Payment Successful!</h2>
-        <p className="text-slate-500 mb-8">Collected रु {formatCurrency(Number(amount || 0) + Number(bonusFee || 0))} from {customer.name}</p>
+        <p className="text-slate-500 mb-8">Collected रु {formatCurrency(netFeeAmount + Number(bonusFee || 0))} from {customer.name}</p>
         
         <div className="w-full flex gap-3 mb-3">
           <button 
