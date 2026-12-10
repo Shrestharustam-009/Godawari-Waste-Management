@@ -218,7 +218,11 @@ export default function Recent() {
           paymentForEndDate={selectedTxToPrint.paymentForEndDate}
           baseAmount={selectedTxToPrint.baseAmount}
           vatAmount={selectedTxToPrint.vatAmount}
-          bonusFee={selectedTxToPrint.bonusAmount}
+          bonusFee={
+            Number(selectedTxToPrint.bonusAmount || 0) > 0
+              ? selectedTxToPrint.bonusAmount
+              : (selectedTxToPrint.incomeCategory?.name === 'Festival Bonus Fee' ? selectedTxToPrint.amount : 0)
+          }
           paymentMethod={selectedTxToPrint.paymentMethod}
           discountAmount={(() => {
             const m = typeof selectedTxToPrint.note === 'string'

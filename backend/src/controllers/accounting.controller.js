@@ -221,7 +221,8 @@ async function getIncomeHistory(req, res) {
       include: {
         customer: {
           select: { name: true, customerId: true, assignedArea: true, phone: true }
-        }
+        },
+        incomeCategory: { select: { name: true } }
       },
       orderBy: { date: 'desc' }
     });

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Loader2, Printer, Calendar, Receipt } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Loader2, Printer, Calendar, Receipt, Lock, Pencil } from 'lucide-react';
 import Swal from 'sweetalert2';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -63,6 +63,94 @@ function getMonthBoundsYMD(year, month0, isBS = true) {
     startYMD: sUtc.toISOString().slice(0, 10),
     endYMD: eUtc.toISOString().slice(0, 10),
   };
+}
+
+function normalizeDateInputStr(raw) {
+  if (!raw) return '';
+  const ne = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
+  return String(raw)
+    .trim()
+    .split('')
+    .map((ch) => {
+      const idx = ne.indexOf(ch);
+      if (idx !== -1) return String(idx);
+      return ch === '/' ? '-' : ch;
+    })
+    .join('');
+}
+
+function formatAdToPeriodInput(adYmd, isBS = true) {
+  if (!adYmd) return '';
+  const ymd = toNepalYMD(adYmd);
+  if (!isBS) return ymd;
+  try {
+    const bs = toBS(ymd);
+    if (bs) {
+      return `${bs.year}-${String(bs.month + 1).padStart(2, '0')}-${String(bs.date).padStart(2, '0')}`;
+    }
+  } catch (e) {}
+  return ymd;
+}
+
+function validatePeriodDateInput(rawStr, isBS = true) {
+  const normalized = normalizeDateInputStr(rawStr);
+  if (!normalized) return { valid: true, adYmd: '' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
+    return { valid: false, error: 'Use YYYY-MM-DD format (e.g. 2083-08-01).' };
+  }
+  const [year, month, day] = normalized.split('-').map(Number);
+  if (month < 1 || month > 12) {
+    return { valid: false, error: 'Invalid month: must be between 01 and 12.' };
+  }
+  if (isBS) {
+    if (year < 2000 || year > 2099) {
+      return { valid: false, error: 'Invalid BS year: must be between 2000 and 2099.' };
+    }
+    try {
+      const startBs = `${year}-${String(month).padStart(2, '0')}-01`;
+      const sAd = toAD(startBs);
+      const next = addMonthsYM(year, month - 1, 1);
+      const nextBs = `${next.year}-${String(next.month + 1).padStart(2, '0')}-01`;
+      const nAd = toAD(nextBs);
+      const daysInMonth = Math.round(
+        (Date.UTC(nAd.year, nAd.month, nAd.date) - Date.UTC(sAd.year, sAd.month, sAd.date)) / 86400000
+      );
+      if (!Number.isFinite(daysInMonth) || daysInMonth < 28 || daysInMonth > 32) {
+        return { valid: false, error: 'Invalid BS date.' };
+      }
+      if (day < 1 || day > daysInMonth) {
+        return {
+          valid: false,
+          error: `Invalid BS date: ${year}-${String(month).padStart(2, '0')} only has ${daysInMonth} days.`,
+        };
+      }
+      const adObj = toAD(normalized);
+      const adYmd = `${adObj.year}-${String(adObj.month + 1).padStart(2, '0')}-${String(adObj.date).padStart(2, '0')}`;
+      const roundtrip = toBS(adYmd);
+      if (
+        !roundtrip ||
+        roundtrip.year !== year ||
+        roundtrip.month !== month - 1 ||
+        roundtrip.date !== day
+      ) {
+        return { valid: false, error: 'Invalid BS calendar date.' };
+      }
+      return { valid: true, adYmd };
+    } catch (e) {
+      return { valid: false, error: 'Invalid BS calendar date.' };
+    }
+  }
+
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (
+    isNaN(d.getTime()) ||
+    d.getUTCFullYear() !== year ||
+    d.getUTCMonth() !== month - 1 ||
+    d.getUTCDate() !== day
+  ) {
+    return { valid: false, error: 'Invalid AD calendar date.' };
+  }
+  return { valid: true, adYmd: normalized };
 }
 
 function getAutoStartMonthYM(cust, isBS = true) {
@@ -135,6 +223,11 @@ export default function Collection() {
   const [paymentForStartDate, setPaymentForStartDate] = useState('');
   const [paymentForEndDate, setPaymentForEndDate] = useState('');
   const [periodManuallyEdited, setPeriodManuallyEdited] = useState(false);
+  const [manualStartInput, setManualStartInput] = useState('');
+  const [manualEndInput, setManualEndInput] = useState('');
+  const [startDateError, setStartDateError] = useState('');
+  const [endDateError, setEndDateError] = useState('');
+  const [dateRangeError, setDateRangeError] = useState('');
   const { user } = useAuth();
   const { settings, formatDate } = useSettings();
   
@@ -183,7 +276,7 @@ export default function Collection() {
     let monthsCount = 0;
     if (!isAdvance && selectedMonths) {
       monthsCount = parseInt(selectedMonths, 10) || 0;
-    } else if (isAdvance && activeFee > 0 && Number(amount || 0) >= activeFee) {
+    } else if (isAdvance && activeFee > 0 && Number(amount || 0) > 0) {
       monthsCount = Math.max(1, Math.floor(Number(amount || 0) / activeFee));
     }
     const { startYMD, endYMD } = getAutoPeriodRange(customer, monthsCount, isBS);
@@ -225,6 +318,34 @@ export default function Collection() {
     if (!isAdvance && (amt + disc) > totalDebt) {
       setError("Payment + Discount exceeds total debt. Enable 'Advance Payment' to allow overpayments.");
       return;
+    }
+
+    if (periodManuallyEdited) {
+      const isBS = settings?.calendarType !== 'AD';
+      const startCheck = validatePeriodDateInput(manualStartInput, isBS);
+      const endCheck = validatePeriodDateInput(manualEndInput, isBS);
+      if (!startCheck.valid) {
+        setStartDateError(startCheck.error);
+        setError(`From Date error: ${startCheck.error}`);
+        return;
+      }
+      if (!endCheck.valid) {
+        setEndDateError(endCheck.error);
+        setError(`To Date error: ${endCheck.error}`);
+        return;
+      }
+      if (endCheck.adYmd && !startCheck.adYmd) {
+        const msg = 'Please enter From Date before To Date.';
+        setStartDateError(msg);
+        setError(msg);
+        return;
+      }
+      if (startCheck.adYmd && endCheck.adYmd && endCheck.adYmd < startCheck.adYmd) {
+        const msg = 'To Date cannot be earlier than From Date.';
+        setDateRangeError(msg);
+        setError(msg);
+        return;
+      }
     }
     
     setError(null);
@@ -552,6 +673,9 @@ export default function Collection() {
                   setSelectedMonths('');
                   setAmount('');
                   setPeriodManuallyEdited(false);
+                  setStartDateError('');
+                  setEndDateError('');
+                  setDateRangeError('');
                   const isBS = settings?.calendarType !== 'AD';
                   const { startYMD } = getAutoPeriodRange(customer, 0, isBS);
                   setPaymentForStartDate(startYMD);
@@ -631,7 +755,7 @@ export default function Collection() {
                     if (!periodManuallyEdited && activeFee > 0) {
                       const isBS = settings?.calendarType !== 'AD';
                       const num = Number(val || 0);
-                      if (num >= activeFee) {
+                      if (num > 0) {
                         const monthsCovered = Math.max(1, Math.floor(num / activeFee));
                         const { startYMD, endYMD } = getAutoPeriodRange(customer, monthsCovered, isBS);
                         setPaymentForStartDate(startYMD);
@@ -724,23 +848,105 @@ export default function Collection() {
           </div>
         </div>
 
-        {/* Period Covered (Locked Auto-calculated when activeFee > 0) */}
+        {/* Period Covered (Auto-Locked by default when activeFee > 0, with optional Edit Dates override) */}
         {(() => {
+          const isBS = settings?.calendarType !== 'AD';
           const activeFee = Number(customer.increasedFee) > 0 ? Number(customer.increasedFee) : Number(customer.monthlyFee || 0);
           const isLockedPeriod = activeFee > 0;
+          const isFieldLocked = isLockedPeriod && !periodManuallyEdited;
+
+          const handleUnlockDates = () => {
+            setManualStartInput(formatAdToPeriodInput(paymentForStartDate, isBS));
+            setManualEndInput(formatAdToPeriodInput(paymentForEndDate, isBS));
+            setStartDateError('');
+            setEndDateError('');
+            setDateRangeError('');
+            setPeriodManuallyEdited(true);
+          };
+
+          const handleLockDates = () => {
+            setPeriodManuallyEdited(false);
+            setStartDateError('');
+            setEndDateError('');
+            setDateRangeError('');
+            setError(null);
+            let monthsCount = 0;
+            if (!isAdvance && selectedMonths) {
+              monthsCount = parseInt(selectedMonths, 10) || 0;
+            } else if (isAdvance && activeFee > 0 && Number(amount || 0) > 0) {
+              monthsCount = Math.max(1, Math.floor(Number(amount || 0) / activeFee));
+            }
+            const { startYMD, endYMD } = getAutoPeriodRange(customer, monthsCount, isBS);
+            setPaymentForStartDate(startYMD);
+            setPaymentForEndDate(monthsCount >= 1 ? endYMD : '');
+          };
+
+          const handleManualDateChange = (field, rawVal) => {
+            const nextStartRaw = field === 'start' ? rawVal : manualStartInput;
+            const nextEndRaw = field === 'end' ? rawVal : manualEndInput;
+            if (field === 'start') setManualStartInput(rawVal);
+            else setManualEndInput(rawVal);
+
+            const startCheck = validatePeriodDateInput(nextStartRaw, isBS);
+            const endCheck = validatePeriodDateInput(nextEndRaw, isBS);
+
+            setStartDateError(startCheck.valid ? '' : startCheck.error);
+            setEndDateError(endCheck.valid ? '' : endCheck.error);
+
+            if (startCheck.valid) setPaymentForStartDate(startCheck.adYmd);
+            if (endCheck.valid) setPaymentForEndDate(endCheck.adYmd);
+
+            if (startCheck.valid && endCheck.valid && startCheck.adYmd && endCheck.adYmd && endCheck.adYmd < startCheck.adYmd) {
+              setDateRangeError('To Date cannot be earlier than From Date.');
+            } else {
+              setDateRangeError('');
+            }
+          };
+
           return (
             <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4">
               <div className="flex items-center justify-between gap-2 mb-3">
                 <label className="block text-sm font-bold text-slate-700">
-                  Period Covered {isLockedPeriod ? <span className="text-xs font-semibold text-emerald-600">(Auto-Locked)</span> : '(Optional)'}
+                  Period Covered{' '}
+                  {isFieldLocked ? (
+                    <span className="text-xs font-semibold text-emerald-600">(Auto-Locked)</span>
+                  ) : isLockedPeriod ? (
+                    <span className="text-xs font-semibold text-amber-600">(Manual Override)</span>
+                  ) : (
+                    '(Optional)'
+                  )}
                 </label>
+                {isLockedPeriod && (
+                  isFieldLocked ? (
+                    <button
+                      type="button"
+                      onClick={handleUnlockDates}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg border border-slate-200 transition"
+                    >
+                      <Pencil className="w-3 h-3" /> Edit Dates
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleLockDates}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-200 transition"
+                    >
+                      <Lock className="w-3 h-3" /> Auto-Lock
+                    </button>
+                  )
+                )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 mb-1">
-                    From Date {isLockedPeriod ? '' : <span className="text-[10px] text-emerald-600 font-normal">(Click a day)</span>}
+                    From Date{' '}
+                    {isFieldLocked
+                      ? ''
+                      : isLockedPeriod
+                        ? <span className="text-[10px] text-amber-600 font-normal">({isBS ? 'BS: YYYY-MM-DD' : 'AD: YYYY-MM-DD'})</span>
+                        : <span className="text-[10px] text-emerald-600 font-normal">(Click a day)</span>}
                   </label>
-                  {isLockedPeriod ? (
+                  {isFieldLocked ? (
                     <div className="flex items-center border border-slate-300 rounded-xl bg-slate-100 text-slate-700 cursor-not-allowed">
                       <div className="flex items-center justify-center pl-3 pr-2 py-3 border-r border-slate-200 bg-slate-100 rounded-l-xl">
                         <Calendar className="w-4 h-4 text-slate-400" />
@@ -748,6 +954,22 @@ export default function Collection() {
                       <span className="px-3 py-3 text-sm font-semibold">
                         {paymentForStartDate ? formatDate(paymentForStartDate) : 'Auto'}
                       </span>
+                    </div>
+                  ) : isLockedPeriod ? (
+                    <div>
+                      <div className={`flex items-center border rounded-xl bg-slate-50 focus-within:ring-2 focus-within:bg-white ${startDateError ? 'border-red-400 focus-within:ring-red-500' : 'border-slate-300 focus-within:ring-emerald-500'}`}>
+                        <div className="flex items-center justify-center pl-3 pr-2 py-3 border-r border-slate-200 bg-white rounded-l-xl">
+                          <Calendar className="w-4 h-4 text-slate-400" />
+                        </div>
+                        <input
+                          type={isBS ? 'text' : 'date'}
+                          placeholder={isBS ? '2083-08-01' : 'YYYY-MM-DD'}
+                          value={manualStartInput}
+                          onChange={(e) => handleManualDateChange('start', e.target.value)}
+                          className="w-full px-3 py-2.5 text-sm font-semibold text-slate-900 bg-transparent rounded-r-xl focus:outline-none"
+                        />
+                      </div>
+                      {startDateError && <p className="mt-1 text-xs font-medium text-red-600">{startDateError}</p>}
                     </div>
                   ) : (
                     <div className="relative border border-slate-300 rounded-xl bg-slate-50 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:bg-white flex z-20">
@@ -765,9 +987,14 @@ export default function Collection() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 mb-1">
-                    To Date {isLockedPeriod ? '' : <span className="text-[10px] text-emerald-600 font-normal">(Click a day)</span>}
+                    To Date{' '}
+                    {isFieldLocked
+                      ? ''
+                      : isLockedPeriod
+                        ? <span className="text-[10px] text-amber-600 font-normal">({isBS ? 'BS: YYYY-MM-DD' : 'AD: YYYY-MM-DD'})</span>
+                        : <span className="text-[10px] text-emerald-600 font-normal">(Click a day)</span>}
                   </label>
-                  {isLockedPeriod ? (
+                  {isFieldLocked ? (
                     <div className="flex items-center border border-slate-300 rounded-xl bg-slate-100 text-slate-700 cursor-not-allowed">
                       <div className="flex items-center justify-center pl-3 pr-2 py-3 border-r border-slate-200 bg-slate-100 rounded-l-xl">
                         <Calendar className="w-4 h-4 text-slate-400" />
@@ -775,6 +1002,22 @@ export default function Collection() {
                       <span className="px-3 py-3 text-sm font-semibold">
                         {paymentForEndDate ? formatDate(paymentForEndDate) : 'Select months / amount'}
                       </span>
+                    </div>
+                  ) : isLockedPeriod ? (
+                    <div>
+                      <div className={`flex items-center border rounded-xl bg-slate-50 focus-within:ring-2 focus-within:bg-white ${endDateError || dateRangeError ? 'border-red-400 focus-within:ring-red-500' : 'border-slate-300 focus-within:ring-emerald-500'}`}>
+                        <div className="flex items-center justify-center pl-3 pr-2 py-3 border-r border-slate-200 bg-white rounded-l-xl">
+                          <Calendar className="w-4 h-4 text-slate-400" />
+                        </div>
+                        <input
+                          type={isBS ? 'text' : 'date'}
+                          placeholder={isBS ? '2083-08-30' : 'YYYY-MM-DD'}
+                          value={manualEndInput}
+                          onChange={(e) => handleManualDateChange('end', e.target.value)}
+                          className="w-full px-3 py-2.5 text-sm font-semibold text-slate-900 bg-transparent rounded-r-xl focus:outline-none"
+                        />
+                      </div>
+                      {endDateError && <p className="mt-1 text-xs font-medium text-red-600">{endDateError}</p>}
                     </div>
                   ) : (
                     <div className="relative border border-slate-300 rounded-xl bg-slate-50 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:bg-white flex z-10">
@@ -791,6 +1034,14 @@ export default function Collection() {
                   )}
                 </div>
               </div>
+              {dateRangeError && (
+                <p className="mt-2 text-xs font-semibold text-red-600">{dateRangeError}</p>
+              )}
+              {isLockedPeriod && periodManuallyEdited && !dateRangeError && (
+                <p className="mt-2 text-[11px] text-amber-700">
+                  Manual date override active. Invalid dates or To Date earlier than From Date are blocked.
+                </p>
+              )}
             </div>
           );
         })()}
