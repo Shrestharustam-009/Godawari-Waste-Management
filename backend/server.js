@@ -447,6 +447,9 @@ async function startServer() {
     await prisma.$executeRawUnsafe(`UPDATE income_ledger SET "paymentMethod" = NULL WHERE "createdAt" < '2026-12-05T19:15:00Z' AND "paymentMethod" = 'CASH';`).catch(e => console.warn('[DB] legacy paymentMethod cleanup:', e.message));
     await prisma.$executeRawUnsafe(`ALTER TABLE income_ledger ADD COLUMN IF NOT EXISTS "bonusAmount" DECIMAL(10, 2) DEFAULT 0.00;`).catch(e => console.warn('[DB] bonusAmount column check:', e.message));
     await prisma.$executeRawUnsafe(`ALTER TABLE income_ledger ADD COLUMN IF NOT EXISTS "bonusRemark" VARCHAR(255);`).catch(e => console.warn('[DB] bonusRemark column check:', e.message));
+    await prisma.$executeRawUnsafe(`ALTER TABLE expense_ledger ADD COLUMN IF NOT EXISTS "companyName" VARCHAR(150);`).catch(e => console.warn('[DB] expense companyName check:', e.message));
+    await prisma.$executeRawUnsafe(`ALTER TABLE expense_ledger ADD COLUMN IF NOT EXISTS "billNo" VARCHAR(80);`).catch(e => console.warn('[DB] expense billNo check:', e.message));
+    await prisma.$executeRawUnsafe(`ALTER TABLE expense_ledger ADD COLUMN IF NOT EXISTS "companyVat" VARCHAR(30);`).catch(e => console.warn('[DB] expense companyVat check:', e.message));
 
     // Load deactivated users + customers into memory blacklist
     await loadBlacklist();

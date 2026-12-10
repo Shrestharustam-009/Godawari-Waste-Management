@@ -80,7 +80,8 @@ export default function MasterLogin() {
           const customerBaseUrl = import.meta.env.VITE_CUSTOMER_APP_URL || 'http://localhost:5175';
           window.location.href = customerBaseUrl.replace(/\/$/, '') + '/dashboard';
         } else if (role === 'DRIVER') {
-          window.location.href = import.meta.env.VITE_DRIVER_APP_URL || 'http://localhost:5176';
+          const driverTarget = import.meta.env.VITE_DRIVER_APP_URL || ((import.meta.env.VITE_STAFF_APP_URL || 'http://localhost:5174').replace(/\/$/, '') + '/profile');
+          window.location.href = driverTarget;
         } else {
           throw new Error('Unrecognized user role returned from server.');
         }

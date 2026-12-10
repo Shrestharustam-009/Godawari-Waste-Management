@@ -582,4 +582,89 @@ export const generateVatRegisterHTML = ({ records = [], startDate = '', endDate 
   `;
 };
 
+export const generateExpenseRegisterHTML = ({ records, startDate, endDate, settings, formatDate, totalAmount, totalBase, totalVat }) => {
+  const companyName = escapeHTML(settings?.companyName) || 'Godawari Waste Management';
+  const companyAddress = escapeHTML(settings?.companyAddress) || 'Lalitpur, Nepal';
+  const panNumber = escapeHTML(settings?.panNumber) || '606698005';
+
+  const rowsHTML = (records || []).map((tx, idx) => {
+    const gross = Number(tx.amount || 0);
+    const base = tx.baseAmount !== undefined ? Number(tx.baseAmount) : Math.round((gross / 1.13) * 100) / 100;
+    const vat = tx.inputVat !== undefined ? Number(tx.inputVat) : Math.round((gross - base) * 100) / 100;
+    const catLabel = tx.subCategory && tx.subCategory !== '-'
+      ? `${escapeHTML(tx.categoryName)} (${escapeHTML(tx.subCategory)})`
+      : escapeHTML(tx.categoryName);
+    return `
+      <tr>
+        <td style="text-align: center;">${idx + 1}</td>
+        <td>${escapeHTML(formatDate(tx.date))}</td>
+        <td style="font-family: monospace;">${escapeHTML(tx.billNo) || '-'}</td>
+        <td>${escapeHTML(tx.companyName) || '-'}</td>
+        <td style="font-family: monospace;">${escapeHTML(tx.companyVat) || '-'}</td>
+        <td>${catLabel}</td>
+        <td class="text-right">${formatCurrency(base)}</td>
+        <td class="text-right">${vat > 0 ? formatCurrency(vat) : '-'}</td>
+        <td class="text-right" style="font-weight: bold;">${formatCurrency(gross)}</td>
+        <td>${escapeHTML(tx.note) || '-'}</td>
+      </tr>
+    `;
+  }).join('');
+
+  return `
+    <html>
+      <head>
+        <title>Standard Expense Register</title>
+        <style>${commonPrintStyles} @page { size: landscape; }</style>
+      </head>
+      <body onload="window.print()">
+        <div class="header-box">
+          <div style="font-size: 16px; font-weight: bold;">${companyName}</div>
+          <div>${companyAddress} | PAN/VAT: ${panNumber}</div>
+          <div style="font-size: 14px; font-weight: bold; margin-top: 6px; text-decoration: underline;">
+            Standard Expense Register (खर्च खाता विवरण)
+          </div>
+          <div style="font-size: 11px; margin-top: 4px;">
+            Period: ${startDate ? escapeHTML(formatDate(startDate)) : 'Start'} to ${endDate ? escapeHTML(formatDate(endDate)) : 'Current'}
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 38px; text-align: center;">S.N.</th>
+              <th style="width: 90px;">Date (मिति)</th>
+              <th style="width: 85px;">Bill No</th>
+              <th>Company Name</th>
+              <th style="width: 90px;">Company VAT</th>
+              <th>Category</th>
+              <th class="text-right" style="width: 85px;">Base (Rs)</th>
+              <th class="text-right" style="width: 80px;">VAT 13% (Rs)</th>
+              <th class="text-right" style="width: 90px;">Total (Rs)</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHTML || '<tr><td colspan="10" style="text-align: center; padding: 20px;">No expense entries found.</td></tr>'}
+          </tbody>
+          <tfoot>
+            <tr style="font-weight: bold; background-color: #f8fafc;">
+              <td colspan="6" class="text-right">Grand Total (जम्मा कुल खर्च):</td>
+              <td class="text-right">${formatCurrency(totalBase)}</td>
+              <td class="text-right">${formatCurrency(totalVat)}</td>
+              <td class="text-right">${formatCurrency(totalAmount)}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div style="margin-top: 40px; display: flex; justify-content: space-between; font-size: 11px; padding: 0 40px;">
+          <div style="text-align: center; border-top: 1px solid #000; width: 180px; padding-top: 4px;">Prepared By (तयार गर्ने)</div>
+          <div style="text-align: center; border-top: 1px solid #000; width: 180px; padding-top: 4px;">Checked By (जाँच गर्ने)</div>
+          <div style="text-align: center; border-top: 1px solid #000; width: 180px; padding-top: 4px;">Authorized By (प्रमाणित गर्ने)</div>
+        </div>
+      </body>
+    </html>
+  `;
+};
+
 

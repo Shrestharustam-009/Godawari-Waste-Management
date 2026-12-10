@@ -313,6 +313,9 @@ model ExpenseLedger {
   expenseCategoryId Int
   expenseCategory   ExpenseCategory @relation(fields: [expenseCategoryId], references: [id], onDelete: Restrict)
   subCategory       String          @db.VarChar(100) // e.g., "Diesel", "Tyre Replacement"
+  companyName       String?         @db.VarChar(150)
+  billNo            String?         @db.VarChar(80)
+  companyVat        String?         @db.VarChar(30)
 
   note              String          @db.Text
 

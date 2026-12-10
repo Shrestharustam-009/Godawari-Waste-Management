@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import api from '../../api/axios';
 import { useSettings } from '../../context/SettingsContext';
-import { TrendingDown, Loader2, Plus, Tag, Search, Download, Trash2, Filter, RotateCcw } from 'lucide-react';
+import { TrendingDown, Loader2, Plus, Tag, Search, Download, Trash2, Filter, RotateCcw, Printer } from 'lucide-react';
 import DatePicker from '../../components/DatePicker';
 import { matchesBilingualQuery } from '../../lib/nepaliSearch';
+import { generateExpenseRegisterHTML } from '../../lib/printTemplates';
 
 const formatCurrency = (val) => {
   return Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -73,6 +74,9 @@ function LogExpenseModal({ isOpen, onClose, onSuccess, categories }) {
     amount: '',
     categoryId: '',
     subCategory: '',
+    companyName: '',
+    billNo: '',
+    companyVat: '',
     transactionDate: new Date().toISOString().split('T')[0],
     notes: '',
     includeVat: true,
@@ -92,6 +96,9 @@ function LogExpenseModal({ isOpen, onClose, onSuccess, categories }) {
         amount: Number(form.amount),
         categoryId: Number(form.categoryId),
         subCategory: form.subCategory,
+        companyName: form.companyName,
+        billNo: form.billNo,
+        companyVat: form.companyVat,
         date: new Date(form.transactionDate).toISOString(),
         notes: form.notes,
         includeVat: form.includeVat,
@@ -99,7 +106,7 @@ function LogExpenseModal({ isOpen, onClose, onSuccess, categories }) {
 
       const res = await api.post('/accounting/expense', payload);
       if (res.data?.success) {
-        setForm({ amount: '', categoryId: '', subCategory: '', transactionDate: new Date().toISOString().split('T')[0], notes: '', includeVat: true });
+        setForm({ amount: '', categoryId: '', subCategory: '', companyName: '', billNo: '', companyVat: '', transactionDate: new Date().toISOString().split('T')[0], notes: '', includeVat: true });
         onSuccess();
         onClose();
       }
@@ -152,6 +159,20 @@ function LogExpenseModal({ isOpen, onClose, onSuccess, categories }) {
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Sub-Category (Optional)</label>
             <input type="text" value={form.subCategory} onChange={e => setForm({ ...form, subCategory: e.target.value })} className={inputClass} />
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Company Name</label>
+              <input type="text" value={form.companyName} onChange={e => setForm({ ...form, companyName: e.target.value })} className={inputClass} placeholder="Vendor / Company" />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Bill No</label>
+              <input type="text" value={form.billNo} onChange={e => setForm({ ...form, billNo: e.target.value })} className={inputClass} placeholder="e.g. INV-102" />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Company VAT / PAN</label>
+              <input type="text" value={form.companyVat} onChange={e => setForm({ ...form, companyVat: e.target.value })} className={inputClass} placeholder="e.g. 606698005" />
+            </div>
+          </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Transaction Date</label>
             <div className="h-[42px] border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-900/50 focus-within:ring-2 focus-within:ring-brand-500 focus-within:bg-white dark:bg-slate-800 transition-colors duration-200">
@@ -192,7 +213,7 @@ export default function ExpenseLedger() {
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
 
-  const { formatDate } = useSettings();
+  const { settings, formatDate } = useSettings();
 
   const fetchStatements = useCallback(async () => {
     setLoading(true);
@@ -264,7 +285,7 @@ export default function ExpenseLedger() {
       const q = searchQuery.trim();
       if (!q) return true;
       return matchesBilingualQuery(
-        [tx.categoryName, tx.subCategory, formatDate(tx.date), tx.note],
+        [tx.categoryName, tx.subCategory, tx.companyName, tx.billNo, tx.companyVat, formatDate(tx.date), tx.note],
         q
       );
     });
@@ -287,13 +308,17 @@ export default function ExpenseLedger() {
   }, [filteredEntries]);
 
   const exportCSV = () => {
-    const headers = ['Date', 'Main Category', 'Sub-Category', 'Base Amount (NPR)', 'VAT 13% (NPR)', 'Total Amount (NPR)', 'Notes'];
-    const rows = filteredEntries.map(tx => {
+    const headers = ['S.N.', 'Date', 'Bill No', 'Company Name', 'Company VAT', 'Main Category', 'Sub-Category', 'Base Amount (NPR)', 'VAT 13% (NPR)', 'Total Amount (NPR)', 'Notes'];
+    const rows = filteredEntries.map((tx, idx) => {
       const gross = Number(tx.amount || 0);
       const base = tx.baseAmount !== undefined ? Number(tx.baseAmount) : Math.round((gross / 1.13) * 100) / 100;
       const vat = tx.inputVat !== undefined ? Number(tx.inputVat) : Math.round((gross - base) * 100) / 100;
       return [
+        idx + 1,
         formatDate(tx.date),
+        `"${(tx.billNo || '-').replace(/"/g, '""')}"`,
+        `"${(tx.companyName || '-').replace(/"/g, '""')}"`,
+        `"${(tx.companyVat || '-').replace(/"/g, '""')}"`,
         `"${(tx.categoryName || '').replace(/"/g, '""')}"`,
         `"${(tx.subCategory || '-').replace(/"/g, '""')}"`,
         base.toFixed(2),
@@ -302,7 +327,20 @@ export default function ExpenseLedger() {
         `"${(tx.note || '').replace(/"/g, '""')}"`,
       ];
     });
-    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    rows.push([
+      '"Total"',
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+      summaryTotals.totalBase.toFixed(2),
+      summaryTotals.totalVat.toFixed(2),
+      summaryTotals.totalAmount.toFixed(2),
+      '',
+    ]);
+    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -313,6 +351,48 @@ export default function ExpenseLedger() {
     document.body.removeChild(link);
   };
 
+  const handlePrintRegister = () => {
+    const html = generateExpenseRegisterHTML({
+      records: filteredEntries,
+      startDate: dateRange.startDate,
+      endDate: dateRange.endDate,
+      settings,
+      formatDate,
+      totalAmount: summaryTotals.totalAmount,
+      totalBase: summaryTotals.totalBase,
+      totalVat: summaryTotals.totalVat,
+    });
+
+    const printWindow = window.open('', '_blank');
+    if (printWindow) {
+      printWindow.document.open();
+      printWindow.document.write(html);
+      printWindow.document.close();
+      return;
+    }
+
+    // Fallback to hidden iframe if browser popup blocker blocks window.open
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+    const doc = iframe.contentWindow?.document;
+    if (doc) {
+      doc.open();
+      doc.write(html);
+      doc.close();
+      setTimeout(() => {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+        setTimeout(() => document.body.removeChild(iframe), 2000);
+      }, 250);
+    }
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -320,8 +400,24 @@ export default function ExpenseLedger() {
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Standard Expense Ledger</h1>
           <p className="text-slate-500 dark:text-slate-400 mt-1">Strict logging of operational expenses (excluding Fleet and Salary).</p>
         </div>
-        <div className="flex gap-3">
-          <button onClick={() => setShowCategoryModal(true)} className="inline-flex items-center px-4 py-2 bg-white dark:bg-slate-800 transition-colors duration-200 border hover:bg-slate-50 dark:hover:bg-slate-700/50 dark:bg-slate-900/50 text-slate-700 dark:text-slate-300 rounded-lg font-semibold text-sm shadow-sm transition-all">
+        <div className="flex flex-wrap gap-2.5">
+          <button
+            type="button"
+            onClick={handlePrintRegister}
+            disabled={loading || filteredEntries.length === 0}
+            className="inline-flex items-center px-3.5 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg font-semibold text-sm shadow-sm disabled:opacity-50 transition-all"
+          >
+            <Printer className="w-4 h-4 mr-1.5" /> Print
+          </button>
+          <button
+            type="button"
+            onClick={exportCSV}
+            disabled={loading || filteredEntries.length === 0}
+            className="inline-flex items-center px-3.5 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg font-semibold text-sm shadow-sm disabled:opacity-50 transition-all"
+          >
+            <Download className="w-4 h-4 mr-1.5" /> Export CSV
+          </button>
+          <button onClick={() => setShowCategoryModal(true)} className="inline-flex items-center px-4 py-2 bg-white dark:bg-slate-800 transition-colors duration-200 border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700/50 text-slate-700 dark:text-slate-300 rounded-lg font-semibold text-sm shadow-sm">
             <Plus className="w-4 h-4 mr-2" /> Add Category
           </button>
           <button onClick={() => setShowModal(true)} className="inline-flex items-center px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold text-sm shadow-sm transition-all">
@@ -395,19 +491,10 @@ export default function ExpenseLedger() {
               <button
                 type="button"
                 onClick={handleResetFilter}
-                className="px-2.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-300 dark:border-slate-600 rounded-lg h-[38px] flex items-center justify-center bg-white dark:bg-slate-800"
+                className="px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-300 dark:border-slate-600 rounded-lg h-[38px] flex items-center justify-center bg-white dark:bg-slate-800"
                 title="Reset Filters"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={exportCSV}
-                disabled={loading || filteredEntries.length === 0}
-                className="px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 rounded-lg h-[38px] flex items-center justify-center bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50"
-                title="Export CSV"
-              >
-                <Download className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
@@ -447,8 +534,9 @@ export default function ExpenseLedger() {
               <thead className="bg-slate-50 dark:bg-slate-900/50 text-xs uppercase text-slate-500 dark:text-slate-400 font-bold tracking-wider border-b border-slate-200 dark:border-slate-700">
                 <tr>
                   <th className="px-5 py-4">Date</th>
-                  <th className="px-5 py-4">Main Category</th>
-                  <th className="px-5 py-4">Sub-Category</th>
+                  <th className="px-5 py-4">Bill No</th>
+                  <th className="px-5 py-4">Company / VAT</th>
+                  <th className="px-5 py-4">Category</th>
                   <th className="px-5 py-4 text-right">Base Amount</th>
                   <th className="px-5 py-4 text-right text-emerald-600">VAT (13%)</th>
                   <th className="px-5 py-4 text-right font-extrabold text-slate-900 dark:text-white">Total Amount</th>
@@ -465,11 +553,20 @@ export default function ExpenseLedger() {
                     return (
                       <tr key={tx.id} className="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors bg-white dark:bg-slate-800">
                         <td className="px-5 py-4 whitespace-nowrap text-slate-600 dark:text-slate-400 font-medium text-xs">{formatDate(tx.date)}</td>
-                        <td className="px-5 py-4">
-                          <div className="text-slate-900 dark:text-white font-medium">{tx.categoryName}</div>
+                        <td className="px-5 py-4 whitespace-nowrap font-mono text-xs text-slate-700 dark:text-slate-300">
+                          {tx.billNo || '-'}
                         </td>
                         <td className="px-5 py-4">
-                          <div className="text-slate-500 dark:text-slate-400">{tx.subCategory !== '-' ? tx.subCategory : ''}</div>
+                          <div className="text-slate-900 dark:text-white font-medium text-xs">{tx.companyName || '-'}</div>
+                          {tx.companyVat && (
+                            <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">VAT: {tx.companyVat}</div>
+                          )}
+                        </td>
+                        <td className="px-5 py-4">
+                          <div className="text-slate-900 dark:text-white font-medium">{tx.categoryName}</div>
+                          {tx.subCategory && tx.subCategory !== '-' && (
+                            <div className="text-xs text-slate-500 dark:text-slate-400">{tx.subCategory}</div>
+                          )}
                         </td>
                         <td className="px-5 py-4 text-right font-medium text-slate-600 dark:text-slate-400 text-xs">रु {formatCurrency(base)}</td>
                         <td className="px-5 py-4 text-right font-medium text-emerald-600 text-xs">
@@ -491,7 +588,7 @@ export default function ExpenseLedger() {
                     );
                   })
                 ) : (
-                  <tr><td colSpan={8} className="text-center py-16 text-slate-400 dark:text-slate-500 font-medium bg-white dark:bg-slate-800 transition-colors duration-200">No standard expense entries found.</td></tr>
+                  <tr><td colSpan={9} className="text-center py-16 text-slate-400 dark:text-slate-500 font-medium bg-white dark:bg-slate-800 transition-colors duration-200">No standard expense entries found.</td></tr>
                 )}
               </tbody>
             </table>

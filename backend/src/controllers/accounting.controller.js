@@ -239,7 +239,7 @@ async function getIncomeHistory(req, res) {
 
 async function logExpense(req, res) {
   try {
-    const { amount, categoryId, subCategory, date, notes, vehicleId, includeVat } = req.body;
+    const { amount, categoryId, subCategory, date, notes, vehicleId, includeVat, companyName, billNo, companyVat } = req.body;
     
     if (!amount || !categoryId || !date) {
       return res.status(400).json({ success: false, error: 'Missing required fields' });
@@ -278,6 +278,9 @@ async function logExpense(req, res) {
         netPayable: grossAmount.toFixed(2),
         expenseCategoryId: categoryId,
         subCategory: subCategory || '-',
+        companyName: companyName ? String(companyName).trim() : null,
+        billNo: billNo ? String(billNo).trim() : null,
+        companyVat: companyVat ? String(companyVat).trim() : null,
         note: notes || '',
         vehicleId: vehicleId ? parseInt(vehicleId) : null,
       }
@@ -706,6 +709,9 @@ async function getFinancialStatements(req, res) {
         expenseCategoryId: tx.expenseCategoryId,
         categoryName: tx.expenseCategory.name,
         subCategory: tx.subCategory || '-',
+        companyName: tx.companyName || '',
+        billNo: tx.billNo || '',
+        companyVat: tx.companyVat || '',
         note: tx.note,
         vehicleId: tx.vehicleId,
       };

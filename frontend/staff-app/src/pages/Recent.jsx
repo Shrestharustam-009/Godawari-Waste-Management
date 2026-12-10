@@ -5,6 +5,7 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 import Invoice from '../components/Invoice';
+import { unlockAudio, playPrintSuccessSound, playPrintErrorSound } from '../utils/sound';
 
 export default function Recent() {
   const [transactions, setTransactions] = useState([]);
@@ -42,7 +43,9 @@ export default function Recent() {
     if (isPrintingRef.current) return;
     isPrintingRef.current = true;
     setPrintingTxId(tx.id);
+    unlockAudio();
 
+    let printTrackFailed = false;
     try {
       // 1. Tell backend we are printing this invoice first (atomic ticket)
       const res = await api.post(`/accounting/income/${tx.id}/print`);
@@ -57,6 +60,7 @@ export default function Recent() {
       }
     } catch (error) {
       console.error('Print tracking failed:', error);
+      printTrackFailed = true;
       // Fail-safe: never default to Original (0) on network failure
       const fallbackCopyCount = Math.max(1, Number(tx.printCount || 0) || 1);
       setSelectedTxToPrint({ ...tx, printCount: fallbackCopyCount });
@@ -87,7 +91,15 @@ export default function Recent() {
 
     setTimeout(() => {
       try {
+        if (printTrackFailed) {
+          playPrintErrorSound();
+        } else {
+          playPrintSuccessSound();
+        }
         window.print();
+      } catch (printErr) {
+        console.error('Print trigger failed:', printErr);
+        playPrintErrorSound();
       } finally {
         safetyTimer = setTimeout(cleanupAfterPrint, 2500);
       }

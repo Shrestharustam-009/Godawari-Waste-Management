@@ -8,6 +8,7 @@ import Invoice from '../components/Invoice';
 import DatePicker from '../components/DatePicker';
 import { toBS, toAD } from '@zener/nepali-datepicker-react';
 import { useSettings } from '../context/SettingsContext';
+import { unlockAudio, playPrintSuccessSound, playPrintErrorSound } from '../utils/sound';
 
 function toNepalYMD(dateInput) {
   if (!dateInput) return '';
@@ -66,8 +67,17 @@ function getMonthBoundsYMD(year, month0, isBS = true) {
 
 function getAutoStartMonthYM(cust, isBS = true) {
   if (!cust) return getYMDParts(new Date(), isBS);
-  if (Number(cust.outstandingPayment || 0) > 0 && cust.dueStartDate) {
-    return getYMDParts(cust.dueStartDate, isBS);
+  const outstanding = Number(cust.outstandingPayment || 0);
+  if (outstanding > 0) {
+    if (cust.dueStartDate) {
+      return getYMDParts(cust.dueStartDate, isBS);
+    }
+    const activeFee = Number(cust.increasedFee) > 0 ? Number(cust.increasedFee) : Number(cust.monthlyFee || 0);
+    const debtMonths = activeFee > 0 ? Math.max(1, Math.ceil(outstanding / activeFee)) : 1;
+    const anchorYM = cust.dueEndDate
+      ? getYMDParts(cust.dueEndDate, isBS)
+      : (cust.lastBilledDate ? getYMDParts(cust.lastBilledDate, isBS) : getYMDParts(new Date(), isBS));
+    if (anchorYM) return addMonthsYM(anchorYM.year, anchorYM.month, -(debtMonths - 1));
   }
   if (Number(cust.advanceBalance || 0) > 0 && cust.advanceEndDate) {
     const advEndYM = getYMDParts(cust.advanceEndDate, isBS);
@@ -275,7 +285,9 @@ export default function Collection() {
     if (isPrintingRef.current) return;
     isPrintingRef.current = true;
     setIsPrinting(true);
+    unlockAudio();
 
+    let printTrackFailed = false;
     if (receiptData?.incomeId) {
       try {
         const res = await api.post(`/accounting/income/${receiptData.incomeId}/print`);
@@ -291,6 +303,7 @@ export default function Collection() {
         }
       } catch (err) {
         console.error('Failed to track print count:', err);
+        printTrackFailed = true;
         const fallbackCopyCount = Math.max(1, completedPrintCount || 1);
         setActivePrintCount(fallbackCopyCount);
         setCompletedPrintCount((prev) => Math.max(prev, fallbackCopyCount));
@@ -325,7 +338,15 @@ export default function Collection() {
 
     setTimeout(() => {
       try {
+        if (printTrackFailed) {
+          playPrintErrorSound();
+        } else {
+          playPrintSuccessSound();
+        }
         window.print();
+      } catch (printErr) {
+        console.error('Print trigger failed:', printErr);
+        playPrintErrorSound();
       } finally {
         safetyTimer = setTimeout(releaseLock, 2500);
       }
@@ -703,69 +724,76 @@ export default function Collection() {
           </div>
         </div>
 
-        {/* Period Covered (Auto-calculated + Editable) */}
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <label className="block text-sm font-bold text-slate-700">
-              Period Covered {!periodManuallyEdited && paymentForStartDate ? <span className="text-xs font-semibold text-emerald-600">(Auto)</span> : '(Optional)'}
-            </label>
-            {periodManuallyEdited && (
-              <button
-                type="button"
-                onClick={() => {
-                  setPeriodManuallyEdited(false);
-                  const isBS = settings?.calendarType !== 'AD';
-                  const activeFee = Number(customer.increasedFee) > 0 ? Number(customer.increasedFee) : Number(customer.monthlyFee || 0);
-                  let m = 0;
-                  if (!isAdvance && selectedMonths) m = parseInt(selectedMonths, 10) || 0;
-                  else if (isAdvance && activeFee > 0 && Number(amount || 0) >= activeFee) m = Math.max(1, Math.floor(Number(amount || 0) / activeFee));
-                  const { startYMD, endYMD } = getAutoPeriodRange(customer, m, isBS);
-                  setPaymentForStartDate(startYMD);
-                  setPaymentForEndDate(endYMD);
-                }}
-                className="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-200"
-              >
-                Reset Auto
-              </button>
-            )}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">From Date <span className="text-[10px] text-emerald-600 font-normal">(Auto / Click to edit)</span></label>
-              <div className="relative border border-slate-300 rounded-xl bg-slate-50 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:bg-white flex z-20">
-                <div className="flex items-center justify-center pl-3 pr-2 border-r border-slate-200 bg-white pointer-events-none rounded-l-xl">
-                  <Calendar className="w-4 h-4 text-slate-400" />
+        {/* Period Covered (Locked Auto-calculated when activeFee > 0) */}
+        {(() => {
+          const activeFee = Number(customer.increasedFee) > 0 ? Number(customer.increasedFee) : Number(customer.monthlyFee || 0);
+          const isLockedPeriod = activeFee > 0;
+          return (
+            <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <label className="block text-sm font-bold text-slate-700">
+                  Period Covered {isLockedPeriod ? <span className="text-xs font-semibold text-emerald-600">(Auto-Locked)</span> : '(Optional)'}
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 mb-1">
+                    From Date {isLockedPeriod ? '' : <span className="text-[10px] text-emerald-600 font-normal">(Click a day)</span>}
+                  </label>
+                  {isLockedPeriod ? (
+                    <div className="flex items-center border border-slate-300 rounded-xl bg-slate-100 text-slate-700 cursor-not-allowed">
+                      <div className="flex items-center justify-center pl-3 pr-2 py-3 border-r border-slate-200 bg-slate-100 rounded-l-xl">
+                        <Calendar className="w-4 h-4 text-slate-400" />
+                      </div>
+                      <span className="px-3 py-3 text-sm font-semibold">
+                        {paymentForStartDate ? formatDate(paymentForStartDate) : 'Auto'}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="relative border border-slate-300 rounded-xl bg-slate-50 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:bg-white flex z-20">
+                      <div className="flex items-center justify-center pl-3 pr-2 border-r border-slate-200 bg-white pointer-events-none rounded-l-xl">
+                        <Calendar className="w-4 h-4 text-slate-400" />
+                      </div>
+                      <DatePicker 
+                        name="paymentForStartDate"
+                        value={paymentForStartDate} 
+                        onChange={(e) => setPaymentForStartDate(e.target.value)} 
+                        className="flex-1 py-3 text-sm bg-transparent rounded-r-xl"
+                      />
+                    </div>
+                  )}
                 </div>
-                <DatePicker 
-                  name="paymentForStartDate"
-                  value={paymentForStartDate} 
-                  onChange={(e) => {
-                    setPeriodManuallyEdited(true);
-                    setPaymentForStartDate(e.target.value);
-                  }} 
-                  className="flex-1 py-3 text-sm bg-transparent rounded-r-xl"
-                />
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 mb-1">
+                    To Date {isLockedPeriod ? '' : <span className="text-[10px] text-emerald-600 font-normal">(Click a day)</span>}
+                  </label>
+                  {isLockedPeriod ? (
+                    <div className="flex items-center border border-slate-300 rounded-xl bg-slate-100 text-slate-700 cursor-not-allowed">
+                      <div className="flex items-center justify-center pl-3 pr-2 py-3 border-r border-slate-200 bg-slate-100 rounded-l-xl">
+                        <Calendar className="w-4 h-4 text-slate-400" />
+                      </div>
+                      <span className="px-3 py-3 text-sm font-semibold">
+                        {paymentForEndDate ? formatDate(paymentForEndDate) : 'Select months / amount'}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="relative border border-slate-300 rounded-xl bg-slate-50 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:bg-white flex z-10">
+                      <div className="flex items-center justify-center pl-3 pr-2 border-r border-slate-200 bg-white pointer-events-none rounded-l-xl">
+                        <Calendar className="w-4 h-4 text-slate-400" />
+                      </div>
+                      <DatePicker 
+                        name="paymentForEndDate"
+                        value={paymentForEndDate} 
+                        onChange={(e) => setPaymentForEndDate(e.target.value)} 
+                        className="flex-1 py-3 text-sm bg-transparent rounded-r-xl"
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">To Date <span className="text-[10px] text-emerald-600 font-normal">(Auto / Click to edit)</span></label>
-              <div className="relative border border-slate-300 rounded-xl bg-slate-50 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:bg-white flex z-10">
-                <div className="flex items-center justify-center pl-3 pr-2 border-r border-slate-200 bg-white pointer-events-none rounded-l-xl">
-                  <Calendar className="w-4 h-4 text-slate-400" />
-                </div>
-                <DatePicker 
-                  name="paymentForEndDate"
-                  value={paymentForEndDate} 
-                  onChange={(e) => {
-                    setPeriodManuallyEdited(true);
-                    setPaymentForEndDate(e.target.value);
-                  }} 
-                  className="flex-1 py-3 text-sm bg-transparent rounded-r-xl"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
+          );
+        })()}
 
         {settings?.isBonusFeeEnabled && (() => {
           const isPaidThisYear = isBonusPaidInCurrentYear(customer?.festivalBonusPaidAt, settings?.calendarType !== 'AD');
