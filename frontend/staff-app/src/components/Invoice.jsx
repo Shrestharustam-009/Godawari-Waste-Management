@@ -4,7 +4,7 @@ import invoiceHeaderImg from '../assets/invoice-header.png';
 import { useSettings } from '../context/SettingsContext';
 import { toBS } from '@zener/nepali-datepicker-react';
 
-const Invoice = ({ customer, staffName, amount, date, receiptNo, paymentForStartDate, paymentForEndDate, baseAmount, vatAmount, bonusFee, paymentMethod = 'CASH', discountAmount = 0, isPOS, balanceSnapshot, printCount = 0, hsCode = "999999", dualCopy }) => {
+const Invoice = ({ customer, staffName, amount, date, receiptNo, paymentForStartDate, paymentForEndDate, baseAmount, vatAmount, bonusFee, paymentMethod = 'CASH', discountAmount = 0, isPOS, balanceSnapshot, printCount = 0, hsCode = "999999", dualCopy, amountIncludesBonus = false }) => {
   const { formatDate, settings } = useSettings();
 
   const isCopy = Number(printCount || 0) > 0;
@@ -12,13 +12,15 @@ const Invoice = ({ customer, staffName, amount, date, receiptNo, paymentForStart
   const copyLabelNepali = isCopy ? `Copy of Original (प्रतिलिपि) (${printCount})` : '';
 
   const numBonus = Number(bonusFee || 0);
-  const bonusBase = numBonus / 1.13;
-  const bonusVat = numBonus - bonusBase;
   const numAmount = Number(amount || 0);
-  const mainBase = Number(baseAmount) || (numAmount - (Number(vatAmount) || 0));
-  const mainVat = Number(vatAmount) || 0;
-  const totalVat = mainVat + bonusVat;
-  const grandTotal = numAmount + numBonus;
+  const grandTotal = amountIncludesBonus ? numAmount : (numAmount + numBonus);
+  const hasProvidedVatSplit = Number(baseAmount || 0) > 0;
+  const mainBase = hasProvidedVatSplit
+    ? Number(baseAmount)
+    : Number((grandTotal / 1.13).toFixed(2));
+  const mainVat = hasProvidedVatSplit
+    ? Number(vatAmount || 0)
+    : Number((grandTotal - mainBase).toFixed(2));
 
   const formatCurrency = (val) => {
     return Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -216,16 +218,10 @@ const Invoice = ({ customer, staffName, amount, date, receiptNo, paymentForStart
             <span>Rs.{formatCurrency(mainVat)}</span>
           </div>
           {numBonus > 0 && (
-            <>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Bonus Base:</span>
-                <span>Rs.{formatCurrency(bonusBase)}</span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>Bonus VAT:</span>
-                <span>Rs.{formatCurrency(bonusVat)}</span>
-              </div>
-            </>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px' }}>
+              <span>Includes Bonus:</span>
+              <span>Rs.{formatCurrency(numBonus)}</span>
+            </div>
           )}
           {Number(discountAmount || 0) > 0 && (
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -409,6 +405,11 @@ const Invoice = ({ customer, staffName, amount, date, receiptNo, paymentForStart
             <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
               <td style={{ padding: '12px', textAlign: 'left' }}>
                 <strong>Waste Collection Service Fee</strong>
+                {numBonus > 0 && (
+                  <div style={{ fontSize: '12px', color: '#4b5563', marginTop: '2px' }}>
+                    Includes Festival Bonus: Rs. {formatCurrency(numBonus)}
+                  </div>
+                )}
               </td>
               <td style={{ padding: '12px', textAlign: 'center' }}>{settings?.hsCode || 'N/A'}</td>
               <td style={{ padding: '12px', textAlign: 'center' }}>
@@ -436,30 +437,6 @@ const Invoice = ({ customer, staffName, amount, date, receiptNo, paymentForStart
                 </td>
               </tr>
             )}
-            {numBonus > 0 && (
-              <>
-                <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
-                  <td style={{ padding: '12px', textAlign: 'left' }}>
-                    <strong>Festival Bonus Fee (Base)</strong>
-                  </td>
-                  <td style={{ padding: '12px', textAlign: 'center' }}>{settings?.hsCode || 'N/A'}</td>
-                  <td style={{ padding: '12px', textAlign: 'center' }}>-</td>
-                  <td style={{ padding: '12px', textAlign: 'right', fontWeight: 'bold' }}>
-                    Rs. {formatCurrency(bonusBase)}
-                  </td>
-                </tr>
-                <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
-                  <td style={{ padding: '12px', textAlign: 'left', paddingLeft: '24px' }}>
-                    <small>Add: Bonus VAT (13%)</small>
-                  </td>
-                  <td style={{ padding: '12px', textAlign: 'center' }}></td>
-                  <td style={{ padding: '12px', textAlign: 'center' }}>-</td>
-                  <td style={{ padding: '12px', textAlign: 'right', fontWeight: 'bold' }}>
-                    Rs. {formatCurrency(bonusVat)}
-                  </td>
-                </tr>
-              </>
-            )}
           </tbody>
           <tfoot>
             <tr style={{ backgroundColor: '#f9fafb', borderTop: '2px solid #d1d5db' }}>
@@ -477,7 +454,7 @@ const Invoice = ({ customer, staffName, amount, date, receiptNo, paymentForStart
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '20px' }}>
           <div style={{ width: '250px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
-              <span style={{ fontSize: '14px', color: '#000' }}>Service Base:</span>
+              <span style={{ fontSize: '14px', color: '#000' }}>Taxable Base:</span>
               <span style={{ fontSize: '14px', color: '#000' }}>Rs. {formatCurrency(mainBase)}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
@@ -485,16 +462,10 @@ const Invoice = ({ customer, staffName, amount, date, receiptNo, paymentForStart
               <span style={{ fontSize: '14px', color: '#000' }}>Rs. {formatCurrency(mainVat)}</span>
             </div>
             {numBonus > 0 && (
-              <>
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
-                  <span style={{ fontSize: '14px', color: '#000' }}>Bonus Base:</span>
-                  <span style={{ fontSize: '14px', color: '#000' }}>Rs. {formatCurrency(bonusBase)}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
-                  <span style={{ fontSize: '14px', color: '#000' }}>Bonus VAT (13%):</span>
-                  <span style={{ fontSize: '14px', color: '#000' }}>Rs. {formatCurrency(bonusVat)}</span>
-                </div>
-              </>
+              <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', color: '#b45309' }}>
+                <span style={{ fontSize: '13px' }}>Includes Bonus:</span>
+                <span style={{ fontSize: '13px', fontWeight: 'bold' }}>Rs. {formatCurrency(numBonus)}</span>
+              </div>
             )}
             {Number(discountAmount || 0) > 0 && (
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', color: '#047857' }}>

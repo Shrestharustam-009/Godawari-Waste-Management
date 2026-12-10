@@ -301,7 +301,7 @@ export default function Collection() {
         <Invoice 
           customer={customer}
           staffName={user?.name || user?.username}
-          amount={receiptData?.amountCollected ?? netFeeAmount}
+          amount={receiptData?.vatBreakdown?.gross ?? (netFeeAmount + Number(bonusFee || 0))}
           date={new Date().toISOString()}
           receiptNo={receiptData?.incomeId ? `REC-${receiptData.incomeId}` : `REC-${Date.now()}`}
           paymentForStartDate={paymentForStartDate}
@@ -309,6 +309,7 @@ export default function Collection() {
           baseAmount={receiptData?.vatBreakdown?.base}
           vatAmount={receiptData?.vatBreakdown?.vat}
           bonusFee={bonusFee}
+          amountIncludesBonus={true}
           paymentMethod={paymentMethod}
           discountAmount={discountAmount}
           isPOS={isPOSPrint}

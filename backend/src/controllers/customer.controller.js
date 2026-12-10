@@ -27,8 +27,10 @@ function extractFestivalBonusStatus(incomeEntries = []) {
     (tx) =>
       !tx.isSalesReturn &&
       !returnedIds.has(tx.id) &&
-      tx.incomeCategory?.name === 'Festival Bonus Fee' &&
-      Number(tx.amount) > 0
+      (
+        (tx.incomeCategory?.name === 'Festival Bonus Fee' && Number(tx.amount) > 0) ||
+        Number(tx.bonusAmount || 0) > 0
+      )
   );
   if (!validBonusTx) {
     return {
@@ -37,9 +39,12 @@ function extractFestivalBonusStatus(incomeEntries = []) {
       festivalBonusReceiptId: null,
     };
   }
+  const paidBonusAmt = Number(validBonusTx.bonusAmount || 0) > 0
+    ? validBonusTx.bonusAmount.toString()
+    : validBonusTx.amount.toString();
   return {
     festivalBonusPaidAt: validBonusTx.date,
-    festivalBonusPaidAmount: validBonusTx.amount.toString(),
+    festivalBonusPaidAmount: paidBonusAmt,
     festivalBonusReceiptId: validBonusTx.id,
   };
 }
@@ -91,13 +96,18 @@ async function getAllCustomers(req, res) {
       incomeEntries: {
         where: {
           isDeleted: false,
-          incomeCategory: { name: 'Festival Bonus Fee' },
+          OR: [
+            { incomeCategory: { name: 'Festival Bonus Fee' } },
+            { bonusAmount: { gt: 0 } },
+            { bonusAmount: { lt: 0 } },
+          ],
         },
         orderBy: { date: 'desc' },
         select: {
           id: true,
           date: true,
           amount: true,
+          bonusAmount: true,
           isSalesReturn: true,
           returnRefId: true,
           incomeCategory: { select: { name: true } },
@@ -348,6 +358,8 @@ async function getCustomerProfile(req, res) {
             printCount: true,
             clearedDebtAmount: true,
             addedToAdvanceAmount: true,
+            bonusAmount: true,
+            bonusRemark: true,
             isSalesReturn: true,
             returnRefId: true,
             createdAt: true,
@@ -428,6 +440,8 @@ async function getCustomerProfile(req, res) {
           returnRefId: tx.returnRefId || null,
           clearedDebtAmount: tx.clearedDebtAmount?.toString() || '0.00',
           addedToAdvanceAmount: tx.addedToAdvanceAmount?.toString() || '0.00',
+          bonusAmount: tx.bonusAmount?.toString() || '0.00',
+          bonusRemark: tx.bonusRemark || null,
           collectedBy: tx.collectedBy?.name || 'System / Admin',
           createdAt: tx.createdAt,
         })),

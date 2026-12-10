@@ -206,6 +206,15 @@ export default function Recent() {
           paymentForEndDate={selectedTxToPrint.paymentForEndDate}
           baseAmount={selectedTxToPrint.baseAmount}
           vatAmount={selectedTxToPrint.vatAmount}
+          bonusFee={selectedTxToPrint.bonusAmount}
+          paymentMethod={selectedTxToPrint.paymentMethod}
+          discountAmount={(() => {
+            const m = typeof selectedTxToPrint.note === 'string'
+              ? selectedTxToPrint.note.match(/Discount:\s*(?:रु|Rs\.?|INR)?\s*([\d,.]+)/i)
+              : null;
+            return m ? m[1].replace(/,/g, '') : 0;
+          })()}
+          amountIncludesBonus={true}
           isPOS={isPOSPrint}
           printCount={selectedTxToPrint.printCount}
         />

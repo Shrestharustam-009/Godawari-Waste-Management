@@ -183,7 +183,7 @@ export const generateInvoiceHTML = (tx, settings, customFormatDate) => {
           <tbody>
             <tr>
               <td class="text-left">1</td>
-              <td class="text-left">${escapeHTML(tx.category?.name || tx.categoryName || 'Service Rendered')} ${tx.subCategory && tx.subCategory !== '-' ? '- ' + escapeHTML(tx.subCategory) : ''}${periodDisplay ? `<div style="font-size: 10px; color: #475569; margin-top: 2px;">Period: ${escapeHTML(periodDisplay)}</div>` : ''}</td>
+              <td class="text-left">${escapeHTML(tx.category?.name || tx.categoryName || 'Service Rendered')} ${tx.subCategory && tx.subCategory !== '-' ? '- ' + escapeHTML(tx.subCategory) : ''}${Number(tx.bonusAmount || 0) > 0 ? `<div style="font-size: 10px; color: #b45309; margin-top: 2px;">Includes Festival Bonus: Rs. ${formatCurrency(tx.bonusAmount)}</div>` : ''}${periodDisplay ? `<div style="font-size: 10px; color: #475569; margin-top: 2px;">Period: ${escapeHTML(periodDisplay)}</div>` : ''}</td>
               <td class="text-center">${escapeHTML(settings?.hsCode) || 'N/A'}</td>
               <td class="text-right">${formatCurrency(tx.baseAmount)}</td>
             </tr>

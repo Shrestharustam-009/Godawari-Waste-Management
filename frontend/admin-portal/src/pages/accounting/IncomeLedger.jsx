@@ -652,6 +652,11 @@ export default function IncomeLedger() {
                     </td>
                     <td className="px-5 py-3.5 text-right font-bold text-slate-900 dark:text-white text-xs">
                       <div>Rs. {formatCurrency(tx.amount)}</div>
+                      {Number(tx.bonusAmount || 0) > 0 && (
+                        <div className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 mt-0.5">
+                          Incl. Bonus: रु {formatCurrency(tx.bonusAmount)}
+                        </div>
+                      )}
                       {(() => {
                         const discountMatch = typeof tx.note === 'string'
                           ? tx.note.match(/Discount:\s*(?:रु|Rs\.?|INR)?\s*([\d,.]+)/i)

@@ -119,7 +119,7 @@ async function processFieldPayment({
 
   const grossAmount = new Decimal(amountReceived || '0.00');
   const discount = discountAmount ? new Decimal(discountAmount) : new Decimal('0.00');
-  const bonusAmountCheck = bonusFee ? new Decimal(bonusFee) : new Decimal('0.00');
+  const bonusAmount = bonusFee ? new Decimal(bonusFee) : new Decimal('0.00');
 
   if (discount.lt(0)) {
     throw Object.assign(
@@ -129,7 +129,7 @@ async function processFieldPayment({
   }
 
   // GUARD: Reject negative amounts or when both main payment and bonus are zero
-  if (grossAmount.lt(0) || bonusAmountCheck.lt(0) || (grossAmount.eq(0) && bonusAmountCheck.eq(0))) {
+  if (grossAmount.lt(0) || bonusAmount.lt(0) || (grossAmount.eq(0) && bonusAmount.eq(0))) {
     throw Object.assign(
       new Error('Payment amount or festival bonus fee must be greater than zero.'),
       { code: 'INVALID_AMOUNT' }
@@ -177,24 +177,25 @@ async function processFieldPayment({
   }
 
   // ──────────────────────────────────────────────────────────────────────
-  // STEP 3: VAT SPLIT — Calculate base revenue and VAT component
+  // STEP 3: VAT SPLIT — Calculate base revenue and VAT on combined (Fee + Bonus)
   // ──────────────────────────────────────────────────────────────────────
-  // Nepal VAT: 13% inclusive
-  //   baseRevenue = grossAmount / 1.13
-  //   vatAmount   = grossAmount - baseRevenue
+  // Nepal VAT: 13% inclusive on (grossAmount + bonusAmount)
+  //   baseRevenue = totalReceiptAmount / 1.13
+  //   vatAmount   = totalReceiptAmount - baseRevenue
   //
   // We use Decimal.js division with ROUND_HALF_UP, then derive VAT as
-  // the remainder to guarantee:  gross === base + vat  (no rounding leak)
+  // the remainder to guarantee:  total === base + vat  (no rounding leak)
 
-  const baseRevenue = grossAmount.dividedBy(VAT_RATE).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
-  const vatAmount = grossAmount.minus(baseRevenue);
+  const totalReceiptAmount = grossAmount.plus(bonusAmount);
+  const baseRevenue = totalReceiptAmount.dividedBy(VAT_RATE).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+  const vatAmount = totalReceiptAmount.minus(baseRevenue);
 
   // ASSERTION: The identity must hold — if it doesn't, Decimal.js has a bug
   // (This should never fire, but we check for audit defensibility)
   const reconstructed = baseRevenue.plus(vatAmount);
-  if (!reconstructed.eq(grossAmount)) {
+  if (!reconstructed.eq(totalReceiptAmount)) {
     throw Object.assign(
-      new Error(`VAT split integrity failure: ${baseRevenue} + ${vatAmount} ≠ ${grossAmount}`),
+      new Error(`VAT split integrity failure: ${baseRevenue} + ${vatAmount} ≠ ${totalReceiptAmount}`),
       { code: 'VAT_INTEGRITY_ERROR' }
     );
   }
@@ -345,15 +346,15 @@ async function processFieldPayment({
       data: updateData,
     });
 
-    // ── 5e. CREATE Income Ledger entry with VAT breakdown (when grossAmount > 0) ──
+    // ── 5e. CREATE single combined Income Ledger entry (Fee + optional Bonus) ──
     let income = null;
     if (grossAmount.gt(0)) {
       income = await tx.incomeLedger.create({
         data: {
           date: new Date(),
-          amount: grossAmount.toFixed(2),         // Gross (VAT-inclusive)
-          baseAmount: baseRevenue.toFixed(2),      // Revenue excl. VAT
-          vatAmount: vatAmount.toFixed(2),          // 13% VAT component
+          amount: totalReceiptAmount.toFixed(2),  // Combined Gross (Fee + Bonus, VAT-inclusive)
+          baseAmount: baseRevenue.toFixed(2),      // Combined Revenue excl. VAT
+          vatAmount: vatAmount.toFixed(2),          // Combined 13% VAT component
           paymentMethod,
           source: 'FIELD_APP',
           idempotencyKey: idempotencyKey || null,
@@ -368,16 +369,17 @@ async function processFieldPayment({
           paymentForEndDate: paymentForEndDate || null,
           clearedDebtAmount: clearedDebtAmount.toFixed(2),
           addedToAdvanceAmount: addedToAdvanceAmount.toFixed(2),
+          bonusAmount: bonusAmount.toFixed(2),
+          bonusRemark: bonusAmount.gt(0) ? (bonusRemark || 'Festival Bonus') : null,
         },
       });
     }
 
-    // ── 5f. Create Bonus Fee Ledger entry if provided & mark customer festivalBonusPaidAt ──
+    // ── 5f. Record Festival Bonus metadata (and create bonus-only receipt if grossAmount == 0) ──
     let bonusIncome = null;
-    if (bonusFee) {
-      const bonusAmount = new Decimal(bonusFee);
-      if (bonusAmount.greaterThan(0)) {
-        // Find or create "Festival Bonus Fee" category
+    if (bonusAmount.gt(0)) {
+      if (!income) {
+        // Bonus-only collection (no monthly fee paid)
         let bonusCategory = await tx.incomeCategory.findUnique({
           where: { name: 'Festival Bonus Fee' }
         });
@@ -389,42 +391,36 @@ async function processFieldPayment({
             }
           });
         }
-        
-        // Calculate 13% VAT split for the bonus
-        const bonusBase = bonusAmount.dividedBy(VAT_RATE).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
-        const bonusVat = bonusAmount.minus(bonusBase);
 
-        const isBonusOnly = grossAmount.eq(0);
         bonusIncome = await tx.incomeLedger.create({
           data: {
             date: new Date(),
-            amount: bonusAmount.toFixed(2),
-            baseAmount: bonusBase.toFixed(2),
-            vatAmount: bonusVat.toFixed(2),
+            amount: totalReceiptAmount.toFixed(2),
+            baseAmount: baseRevenue.toFixed(2),
+            vatAmount: vatAmount.toFixed(2),
             paymentMethod,
             source: 'FIELD_APP',
-            idempotencyKey: idempotencyKey ? (isBonusOnly ? idempotencyKey : `${idempotencyKey}_bonus`) : null,
-            referenceId: referenceId ? (isBonusOnly ? referenceId : `${referenceId}_bonus`) : null,
+            idempotencyKey: idempotencyKey || null,
+            referenceId: referenceId || null,
             customerId,
             collectedById: staffId,
             incomeCategoryId: bonusCategory.id,
             note: bonusRemark || 'Festival Bonus',
             clearedDebtAmount: '0.00',
             addedToAdvanceAmount: '0.00',
+            bonusAmount: bonusAmount.toFixed(2),
+            bonusRemark: bonusRemark || 'Festival Bonus',
           }
         });
-
-        // Record timestamp of Festival Bonus payment on the customer row
-        await tx.$executeRaw`
-          UPDATE "customers"
-          SET "festivalBonusPaidAt" = NOW()
-          WHERE "customerId" = ${customerId}
-        `.catch(() => {});
-
-        if (!income) {
-          income = bonusIncome;
-        }
+        income = bonusIncome;
       }
+
+      // Record timestamp of Festival Bonus payment on the customer row
+      await tx.$executeRaw`
+        UPDATE "customers"
+        SET "festivalBonusPaidAt" = NOW()
+        WHERE "customerId" = ${customerId}
+      `.catch(() => {});
     }
 
     return {
@@ -446,7 +442,7 @@ async function processFieldPayment({
     isIdempotent: false,
     income: result.income,
     vatBreakdown: {
-      gross: grossAmount.toFixed(2),
+      gross: totalReceiptAmount.toFixed(2),
       base: baseRevenue.toFixed(2),
       vat: vatAmount.toFixed(2),
     },
@@ -788,6 +784,8 @@ async function processSalesReturn({
         note: `Sales Return for Receipt: REC-${originalLedger.id}`,
         clearedDebtAmount: clearedDebtAmount.negated().toFixed(2),
         addedToAdvanceAmount: addedToAdvanceAmount.negated().toFixed(2),
+        bonusAmount: new Decimal(originalLedger.bonusAmount || 0).negated().toFixed(2),
+        bonusRemark: originalLedger.bonusRemark || null,
         
         // IRD Fields
         isSalesReturn: true,
@@ -796,13 +794,16 @@ async function processSalesReturn({
       }
     });
 
-    // 4. If the returned invoice was a Festival Bonus Fee, recalculate customer's festivalBonusPaidAt
-    if (originalLedger.incomeCategory?.name === 'Festival Bonus Fee') {
+    // 4. If the returned invoice included a Festival Bonus Fee, recalculate customer's festivalBonusPaidAt
+    if (originalLedger.incomeCategory?.name === 'Festival Bonus Fee' || Number(originalLedger.bonusAmount || 0) > 0) {
       const allBonusEntries = await tx.incomeLedger.findMany({
         where: {
           customerId: customer.customerId,
           isDeleted: false,
-          incomeCategory: { name: 'Festival Bonus Fee' },
+          OR: [
+            { incomeCategory: { name: 'Festival Bonus Fee' } },
+            { bonusAmount: { gt: 0 } },
+          ],
         },
         orderBy: { date: 'desc' },
       });
@@ -810,7 +811,7 @@ async function processSalesReturn({
         allBonusEntries.filter(e => e.isSalesReturn && e.returnRefId).map(e => e.returnRefId)
       );
       const latestValidBonus = allBonusEntries.find(
-        e => !e.isSalesReturn && !returnedSet.has(e.id) && Number(e.amount) > 0
+        e => !e.isSalesReturn && !returnedSet.has(e.id) && (Number(e.amount) > 0 || Number(e.bonusAmount || 0) > 0)
       );
       const nextPaidAt = latestValidBonus ? latestValidBonus.date : null;
       await tx.$executeRaw`

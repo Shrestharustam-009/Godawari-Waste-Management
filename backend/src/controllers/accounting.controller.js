@@ -662,6 +662,8 @@ async function getFinancialStatements(req, res) {
       baseAmount: tx.baseAmount.toString(),
       vatRate: tx.vatRate.toString(),
       vatAmount: tx.vatAmount.toString(),
+      bonusAmount: tx.bonusAmount ? tx.bonusAmount.toString() : '0.00',
+      bonusRemark: tx.bonusRemark || null,
       categoryName: tx.incomeCategory.name,
       subCategory: tx.subCategory || '-',
       note: tx.note,
@@ -732,12 +734,15 @@ async function getBonusFees(req, res) {
       where: { name: 'Festival Bonus Fee' }
     });
 
-    if (!bonusCategory) {
-      return res.status(200).json({ success: true, data: [] });
-    }
-
-    const bonusFees = await prisma.incomeLedger.findMany({
-      where: { incomeCategoryId: bonusCategory.id, isDeleted: false },
+    const bonusEntries = await prisma.incomeLedger.findMany({
+      where: {
+        isDeleted: false,
+        OR: [
+          ...(bonusCategory ? [{ incomeCategoryId: bonusCategory.id }] : []),
+          { bonusAmount: { gt: 0 } },
+          { bonusAmount: { lt: 0 } },
+        ],
+      },
       include: {
         customer: { select: { customerId: true, name: true } },
         collectedBy: { select: { id: true, name: true } }
@@ -745,15 +750,24 @@ async function getBonusFees(req, res) {
       orderBy: { date: 'desc' }
     });
 
-    const formatted = bonusFees.map(fee => ({
-      id: fee.id,
-      date: fee.date,
-      amount: fee.amount.toString(),
-      customer: fee.customer ? fee.customer.name : 'Unknown',
-      customerId: fee.customer ? fee.customer.customerId : null,
-      collectedBy: fee.collectedBy ? fee.collectedBy.name : 'Unknown',
-      remark: fee.note || '-'
-    }));
+    const returnedIds = new Set(
+      bonusEntries.filter(f => f.isSalesReturn && f.returnRefId).map(f => f.returnRefId)
+    );
+    const validBonusFees = bonusEntries.filter(f => !f.isSalesReturn && !returnedIds.has(f.id));
+
+    const formatted = validBonusFees.map(fee => {
+      const bAmt = Number(fee.bonusAmount || 0) > 0 ? fee.bonusAmount.toString() : fee.amount.toString();
+      return {
+        id: fee.id,
+        receiptNo: `REC-${fee.id}`,
+        date: fee.date,
+        amount: bAmt,
+        customer: fee.customer ? fee.customer.name : 'Unknown',
+        customerId: fee.customer ? fee.customer.customerId : null,
+        collectedBy: fee.collectedBy ? fee.collectedBy.name : 'Unknown',
+        remark: fee.bonusRemark || fee.note || '-'
+      };
+    });
 
     return res.status(200).json({ success: true, data: formatted });
   } catch (error) {
