@@ -6,7 +6,7 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import Invoice from '../components/Invoice';
 import DatePicker from '../components/DatePicker';
-import { toBS } from '@zener/nepali-datepicker-react';
+import { toBS, toAD } from '@zener/nepali-datepicker-react';
 import { useSettings } from '../context/SettingsContext';
 
 function toNepalYMD(dateInput) {
@@ -18,6 +18,78 @@ function toNepalYMD(dateInput) {
   const d = new Date(dateInput);
   if (isNaN(d.getTime())) return str.slice(0, 10);
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kathmandu' }).format(d);
+}
+
+function addMonthsYM(year, month0, offset) {
+  const total = year * 12 + month0 + offset;
+  return {
+    year: Math.floor(total / 12),
+    month: ((total % 12) + 12) % 12,
+  };
+}
+
+function getYMDParts(adStr, isBS = true) {
+  const ymd = toNepalYMD(adStr || new Date());
+  if (!ymd) return null;
+  if (isBS) {
+    try {
+      const bs = toBS(ymd);
+      if (bs) return { year: bs.year, month: bs.month, day: bs.date };
+    } catch (e) {}
+  }
+  const [y, m, d] = ymd.split('-').map(Number);
+  return { year: y, month: m - 1, day: d };
+}
+
+function getMonthBoundsYMD(year, month0, isBS = true) {
+  if (isBS) {
+    try {
+      const startBs = `${year}-${String(month0 + 1).padStart(2, '0')}-01`;
+      const sAd = toAD(startBs);
+      const next = addMonthsYM(year, month0, 1);
+      const nextBs = `${next.year}-${String(next.month + 1).padStart(2, '0')}-01`;
+      const nAd = toAD(nextBs);
+      const endUtc = new Date(Date.UTC(nAd.year, nAd.month, nAd.date) - 86400000);
+      return {
+        startYMD: `${sAd.year}-${String(sAd.month + 1).padStart(2, '0')}-${String(sAd.date).padStart(2, '0')}`,
+        endYMD: endUtc.toISOString().slice(0, 10),
+      };
+    } catch (e) {}
+  }
+  const sUtc = new Date(Date.UTC(year, month0, 1));
+  const eUtc = new Date(Date.UTC(year, month0 + 1, 0));
+  return {
+    startYMD: sUtc.toISOString().slice(0, 10),
+    endYMD: eUtc.toISOString().slice(0, 10),
+  };
+}
+
+function getAutoStartMonthYM(cust, isBS = true) {
+  if (!cust) return getYMDParts(new Date(), isBS);
+  if (Number(cust.outstandingPayment || 0) > 0 && cust.dueStartDate) {
+    return getYMDParts(cust.dueStartDate, isBS);
+  }
+  if (Number(cust.advanceBalance || 0) > 0 && cust.advanceEndDate) {
+    const advEndYM = getYMDParts(cust.advanceEndDate, isBS);
+    if (advEndYM) return addMonthsYM(advEndYM.year, advEndYM.month, 1);
+  }
+  if (cust.lastBilledDate) {
+    const billedYM = getYMDParts(cust.lastBilledDate, isBS);
+    if (billedYM) return addMonthsYM(billedYM.year, billedYM.month, 1);
+  }
+  return getYMDParts(new Date(), isBS);
+}
+
+function getAutoPeriodRange(cust, monthsCount, isBS = true) {
+  const startYM = getAutoStartMonthYM(cust, isBS);
+  if (!startYM) return { startYMD: '', endYMD: '' };
+  const startBounds = getMonthBoundsYMD(startYM.year, startYM.month, isBS);
+  if (!monthsCount || monthsCount < 1) {
+    return { startYMD: startBounds.startYMD, endYMD: '' };
+  }
+  const endYM = addMonthsYM(startYM.year, startYM.month, monthsCount - 1);
+  const endBounds = getMonthBoundsYMD(endYM.year, endYM.month, isBS);
+  return { startYMD: startBounds.startYMD, endYMD: endBounds.endYMD };
 }
 
 function isBonusPaidInCurrentYear(paidAt, isBS = true) {
@@ -52,6 +124,7 @@ export default function Collection() {
   const [isAdvance, setIsAdvance] = useState(false);
   const [paymentForStartDate, setPaymentForStartDate] = useState('');
   const [paymentForEndDate, setPaymentForEndDate] = useState('');
+  const [periodManuallyEdited, setPeriodManuallyEdited] = useState(false);
   const { user } = useAuth();
   const { settings, formatDate } = useSettings();
   
@@ -92,6 +165,23 @@ export default function Collection() {
     };
     fetchCustomerAndCategory();
   }, [customerId]);
+
+  useEffect(() => {
+    if (!customer || periodManuallyEdited) return;
+    const isBS = settings?.calendarType !== 'AD';
+    const activeFee = Number(customer.increasedFee) > 0 ? Number(customer.increasedFee) : Number(customer.monthlyFee || 0);
+    let monthsCount = 0;
+    if (!isAdvance && selectedMonths) {
+      monthsCount = parseInt(selectedMonths, 10) || 0;
+    } else if (isAdvance && activeFee > 0 && Number(amount || 0) >= activeFee) {
+      monthsCount = Math.max(1, Math.floor(Number(amount || 0) / activeFee));
+    }
+    const { startYMD, endYMD } = getAutoPeriodRange(customer, monthsCount, isBS);
+    setPaymentForStartDate(startYMD);
+    if (monthsCount >= 1) {
+      setPaymentForEndDate(endYMD);
+    }
+  }, [customer, settings?.calendarType]);
 
   const formatCurrency = (val) => {
     return Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -341,7 +431,12 @@ export default function Collection() {
               </span>
             )}
           </div>
-          <p className="text-slate-500 text-sm mb-4">{customer.customerId} • {customer.assignedArea}</p>
+          <div className="flex items-center flex-wrap gap-2 mb-4">
+            <p className="text-slate-500 text-sm">{customer.customerId} • {customer.assignedArea}</p>
+            <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+              Billing Day: Day {customer.billingCycleDay || settings?.billingCycleDay || 1}
+            </span>
+          </div>
           {customer.isActive === false && (
             <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">
               <p className="font-bold">Account Deactivated — Collection Disabled</p>
@@ -435,6 +530,11 @@ export default function Collection() {
                   setIsAdvance(nextAdvance);
                   setSelectedMonths('');
                   setAmount('');
+                  setPeriodManuallyEdited(false);
+                  const isBS = settings?.calendarType !== 'AD';
+                  const { startYMD } = getAutoPeriodRange(customer, 0, isBS);
+                  setPaymentForStartDate(startYMD);
+                  setPaymentForEndDate('');
                 }}
                 className={`w-10 h-6 rounded-full transition-colors relative ${isAdvance ? 'bg-emerald-500' : 'bg-slate-300'}`}
               >
@@ -455,14 +555,25 @@ export default function Collection() {
                   onChange={(e) => {
                     const val = e.target.value;
                     setSelectedMonths(val);
+                    const isBS = settings?.calendarType !== 'AD';
                     if (!val) {
                       setAmount('');
+                      if (!periodManuallyEdited) {
+                        const { startYMD } = getAutoPeriodRange(customer, 0, isBS);
+                        setPaymentForStartDate(startYMD);
+                        setPaymentForEndDate('');
+                      }
                       return;
                     }
                     const m = parseInt(val, 10);
                     if (!isNaN(m) && m >= 1 && m <= 12) {
                       const net = Math.max(0, m * activeFee - Number(discountAmount || 0));
                       setAmount(net.toFixed(2));
+                      if (!periodManuallyEdited) {
+                        const { startYMD, endYMD } = getAutoPeriodRange(customer, m, isBS);
+                        setPaymentForStartDate(startYMD);
+                        setPaymentForEndDate(endYMD);
+                      }
                     }
                   }}
                   className="w-full px-3.5 py-2.5 text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition-all"
@@ -493,8 +604,23 @@ export default function Collection() {
                   readOnly={isReadOnlyAmount}
                   onChange={(e) => {
                     if (isReadOnlyAmount) return;
-                    setAmount(e.target.value);
+                    const val = e.target.value;
+                    setAmount(val);
                     setSelectedMonths('');
+                    if (!periodManuallyEdited && activeFee > 0) {
+                      const isBS = settings?.calendarType !== 'AD';
+                      const num = Number(val || 0);
+                      if (num >= activeFee) {
+                        const monthsCovered = Math.max(1, Math.floor(num / activeFee));
+                        const { startYMD, endYMD } = getAutoPeriodRange(customer, monthsCovered, isBS);
+                        setPaymentForStartDate(startYMD);
+                        setPaymentForEndDate(endYMD);
+                      } else {
+                        const { startYMD } = getAutoPeriodRange(customer, 0, isBS);
+                        setPaymentForStartDate(startYMD);
+                        setPaymentForEndDate('');
+                      }
+                    }
                   }}
                   className={`w-full pl-12 pr-4 py-4 text-2xl font-bold border border-slate-300 rounded-xl transition-all ${
                     isReadOnlyAmount
@@ -577,12 +703,35 @@ export default function Collection() {
           </div>
         </div>
 
-        {/* Period Covered (Optional) */}
+        {/* Period Covered (Auto-calculated + Editable) */}
         <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mt-4">
-          <label className="block text-sm font-bold text-slate-700 mb-3">Period Covered (Optional)</label>
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <label className="block text-sm font-bold text-slate-700">
+              Period Covered {!periodManuallyEdited && paymentForStartDate ? <span className="text-xs font-semibold text-emerald-600">(Auto)</span> : '(Optional)'}
+            </label>
+            {periodManuallyEdited && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPeriodManuallyEdited(false);
+                  const isBS = settings?.calendarType !== 'AD';
+                  const activeFee = Number(customer.increasedFee) > 0 ? Number(customer.increasedFee) : Number(customer.monthlyFee || 0);
+                  let m = 0;
+                  if (!isAdvance && selectedMonths) m = parseInt(selectedMonths, 10) || 0;
+                  else if (isAdvance && activeFee > 0 && Number(amount || 0) >= activeFee) m = Math.max(1, Math.floor(Number(amount || 0) / activeFee));
+                  const { startYMD, endYMD } = getAutoPeriodRange(customer, m, isBS);
+                  setPaymentForStartDate(startYMD);
+                  setPaymentForEndDate(endYMD);
+                }}
+                className="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-200"
+              >
+                Reset Auto
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">From Date <span className="text-[10px] text-emerald-600 font-normal">(Click a day)</span></label>
+              <label className="block text-xs font-semibold text-slate-500 mb-1">From Date <span className="text-[10px] text-emerald-600 font-normal">(Auto / Click to edit)</span></label>
               <div className="relative border border-slate-300 rounded-xl bg-slate-50 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:bg-white flex z-20">
                 <div className="flex items-center justify-center pl-3 pr-2 border-r border-slate-200 bg-white pointer-events-none rounded-l-xl">
                   <Calendar className="w-4 h-4 text-slate-400" />
@@ -590,13 +739,16 @@ export default function Collection() {
                 <DatePicker 
                   name="paymentForStartDate"
                   value={paymentForStartDate} 
-                  onChange={(e) => setPaymentForStartDate(e.target.value)} 
+                  onChange={(e) => {
+                    setPeriodManuallyEdited(true);
+                    setPaymentForStartDate(e.target.value);
+                  }} 
                   className="flex-1 py-3 text-sm bg-transparent rounded-r-xl"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-500 mb-1">To Date <span className="text-[10px] text-emerald-600 font-normal">(Click a day)</span></label>
+              <label className="block text-xs font-semibold text-slate-500 mb-1">To Date <span className="text-[10px] text-emerald-600 font-normal">(Auto / Click to edit)</span></label>
               <div className="relative border border-slate-300 rounded-xl bg-slate-50 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:bg-white flex z-10">
                 <div className="flex items-center justify-center pl-3 pr-2 border-r border-slate-200 bg-white pointer-events-none rounded-l-xl">
                   <Calendar className="w-4 h-4 text-slate-400" />
@@ -604,7 +756,10 @@ export default function Collection() {
                 <DatePicker 
                   name="paymentForEndDate"
                   value={paymentForEndDate} 
-                  onChange={(e) => setPaymentForEndDate(e.target.value)} 
+                  onChange={(e) => {
+                    setPeriodManuallyEdited(true);
+                    setPaymentForEndDate(e.target.value);
+                  }} 
                   className="flex-1 py-3 text-sm bg-transparent rounded-r-xl"
                 />
               </div>

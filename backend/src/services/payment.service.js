@@ -26,7 +26,7 @@ const { Decimal } = require('decimal.js');
 const prisma = require('../lib/prisma');
 const NepaliDate = require('nepali-date-converter').default;
 
-function getNextMonthStartDate(dateInput, calendarType = 'BS') {
+function getMonthStartOffsetDate(dateInput, offsetMonths = 0, calendarType = 'BS') {
   if (!dateInput) return null;
   const d = new Date(dateInput);
   if (isNaN(d.getTime())) return null;
@@ -36,17 +36,21 @@ function getNextMonthStartDate(dateInput, calendarType = 'BS') {
 
   if (calendarType === 'BS') {
     const bs = new NepaliDate(wall).getBS();
-    let nextYear = bs.year;
-    let nextMonth = bs.month + 1;
-    if (nextMonth > 11) {
-      nextYear += 1;
-      nextMonth = 0;
-    }
-    const nextAd = new NepaliDate(nextYear, nextMonth, 1).getAD();
-    return new Date(Date.UTC(nextAd.year, nextAd.month, nextAd.date));
+    const totalMonths = bs.year * 12 + bs.month + offsetMonths;
+    const targetYear = Math.floor(totalMonths / 12);
+    const targetMonth = ((totalMonths % 12) + 12) % 12;
+    const targetAd = new NepaliDate(targetYear, targetMonth, 1).getAD();
+    return new Date(Date.UTC(targetAd.year, targetAd.month, targetAd.date));
   }
 
-  return new Date(Date.UTC(wall.getFullYear(), wall.getMonth() + 1, 1));
+  const totalMonths = wall.getFullYear() * 12 + wall.getMonth() + offsetMonths;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = ((totalMonths % 12) + 12) % 12;
+  return new Date(Date.UTC(targetYear, targetMonth, 1));
+}
+
+function getNextMonthStartDate(dateInput, calendarType = 'BS') {
+  return getMonthStartOffsetDate(dateInput, 1, calendarType);
 }
 
 // ── Configure Decimal.js for financial precision ──
@@ -226,7 +230,9 @@ async function processFieldPayment({
   const result = await prisma.$transaction(async (tx) => {
     // ── 5a. Fetch the customer with row-level lock (FOR UPDATE) ──
     const lockedRows = await tx.$queryRaw`
-      SELECT "customerId", "name", "outstandingPayment"::text, "advanceBalance"::text, "isActive", "dueStartDate", "dueEndDate"
+      SELECT "customerId", "name", "outstandingPayment"::text, "advanceBalance"::text, "isActive",
+             "dueStartDate", "dueEndDate", "advanceStartDate", "advanceEndDate",
+             "monthlyFee"::text, "increasedFee"::text
       FROM "customers"
       WHERE "customerId" = ${customerId}
       FOR UPDATE
@@ -311,29 +317,62 @@ async function processFieldPayment({
       updateData.debtStartDate = null;
       updateData.dueStartDate = null;
       updateData.dueEndDate = null;
-    } else if (newOutstanding.gt(0) && paymentForEndDate && !isNaN(new Date(paymentForEndDate).getTime())) {
+    } else if (newOutstanding.gt(0)) {
       const sysSettings = await tx.globalSettings.findFirst({ select: { calendarType: true } });
       const calType = sysSettings?.calendarType || 'BS';
-      const nextDueStart = getNextMonthStartDate(paymentForEndDate, calType);
-      if (nextDueStart) {
-        const curDueStart = customer.dueStartDate ? new Date(customer.dueStartDate) : null;
-        const curDueEnd = customer.dueEndDate ? new Date(customer.dueEndDate) : null;
-        const shouldAdvance = !curDueStart || nextDueStart > curDueStart;
-        const withinEnd = !curDueEnd || nextDueStart <= curDueEnd;
-        if (shouldAdvance && withinEnd) {
-          updateData.dueStartDate = nextDueStart;
+      const activeFee = customer.increasedFee && new Decimal(customer.increasedFee).gt(0)
+        ? new Decimal(customer.increasedFee)
+        : new Decimal(customer.monthlyFee || 0);
+      const curDueStart = customer.dueStartDate ? new Date(customer.dueStartDate) : null;
+      const curDueEnd = customer.dueEndDate ? new Date(customer.dueEndDate) : null;
+
+      if (curDueEnd && activeFee.gt(0)) {
+        const remainingMonths = Math.max(1, Math.ceil(newOutstanding.dividedBy(activeFee).toNumber()));
+        const calculatedDueStart = getMonthStartOffsetDate(curDueEnd, -(remainingMonths - 1), calType);
+        if (calculatedDueStart) {
+          const notEarlierThanStart = !curDueStart || calculatedDueStart >= curDueStart;
+          const withinEnd = calculatedDueStart <= curDueEnd;
+          if (notEarlierThanStart && withinEnd) {
+            updateData.dueStartDate = calculatedDueStart;
+          }
+        }
+      } else if (paymentForEndDate && !isNaN(new Date(paymentForEndDate).getTime())) {
+        const nextDueStart = getNextMonthStartDate(paymentForEndDate, calType);
+        if (nextDueStart) {
+          const shouldAdvance = !curDueStart || nextDueStart > curDueStart;
+          const withinEnd = !curDueEnd || nextDueStart <= curDueEnd;
+          if (shouldAdvance && withinEnd) {
+            updateData.dueStartDate = nextDueStart;
+          }
         }
       }
     }
 
-    // If this payment adds/keeps money in the Smart Wallet, push the dates to the profile
+    // If this payment adds/keeps money in the Smart Wallet, update advance period dates safely
     if (newAdvance.gt(0)) {
-      // Validate date strings before constructing Date objects
-      if (paymentForStartDate && !isNaN(new Date(paymentForStartDate).getTime())) {
-        updateData.advanceStartDate = new Date(paymentForStartDate);
+      const sysSettingsForAdv = await tx.globalSettings.findFirst({ select: { calendarType: true } });
+      const calTypeAdv = sysSettingsForAdv?.calendarType || 'BS';
+      let effectiveAdvStart = (paymentForStartDate && !isNaN(new Date(paymentForStartDate).getTime()))
+        ? new Date(paymentForStartDate)
+        : null;
+      if (previousOutstanding.gt(0) && customer.dueEndDate && addedToAdvanceAmount.gt(0)) {
+        const afterDebtStart = getNextMonthStartDate(customer.dueEndDate, calTypeAdv);
+        if (afterDebtStart && (!effectiveAdvStart || effectiveAdvStart <= new Date(customer.dueEndDate))) {
+          effectiveAdvStart = afterDebtStart;
+        }
+      }
+      if (effectiveAdvStart) {
+        const curAdvStart = customer.advanceStartDate ? new Date(customer.advanceStartDate) : null;
+        if (previousAdvance.lte(0) || !curAdvStart || effectiveAdvStart < curAdvStart) {
+          updateData.advanceStartDate = effectiveAdvStart;
+        }
       }
       if (paymentForEndDate && !isNaN(new Date(paymentForEndDate).getTime())) {
-        updateData.advanceEndDate = new Date(paymentForEndDate);
+        const nextAdvEnd = new Date(paymentForEndDate);
+        const curAdvEnd = customer.advanceEndDate ? new Date(customer.advanceEndDate) : null;
+        if (previousAdvance.lte(0) || !curAdvEnd || nextAdvEnd > curAdvEnd) {
+          updateData.advanceEndDate = nextAdvEnd;
+        }
       }
     } else {
       // Advance balance is zero — clear stale dates from profile
