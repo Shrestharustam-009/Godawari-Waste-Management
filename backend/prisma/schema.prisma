@@ -210,6 +210,20 @@ model VehicleExpenseCategory {
 // idempotencyKey prevents duplicate field submissions.
 // referenceId tracks external payment gateway transaction IDs.
 
+model OtherExpenseCategory {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @db.VarChar(100)
+  description String?  @db.VarChar(255)
+  isActive    Boolean  @default(true)
+
+  // Reverse relation
+  otherExpenseEntries OtherExpenseLedger[]
+
+  createdAt   DateTime @default(now())
+
+  @@map("other_expense_categories")
+}
+
 model IncomeLedger {
   id              Int           @id @default(autoincrement())
   date            DateTime
@@ -364,6 +378,31 @@ model VehicleExpenseLedger {
 // Supports up to 5 concurrent transport trackers.
 // VehicleLocation uses a composite index on [vehicleId, timestamp] for
 // high-performance time-series queries.
+
+// ────────────────────────────────────────────────────────────────────────────
+// OTHER EXPENSE LEDGER (PAN BILLS — 0% VAT)
+// ────────────────────────────────────────────────────────────────────────────
+// Dedicated non-VAT PAN bill ledger (keeps VehicleExpenseLedger intact)
+
+model OtherExpenseLedger {
+  id                     Int                  @id @default(autoincrement())
+  date                   DateTime
+  amount                 Decimal              @db.Decimal(10, 2)
+  purchasedFrom          String               @db.VarChar(150)
+  panNumber              String?              @db.VarChar(30)
+  firmNumber             String?              @db.VarChar(80)
+  note                   String?              @db.Text
+
+  otherExpenseCategoryId Int
+  otherExpenseCategory   OtherExpenseCategory @relation(fields: [otherExpenseCategoryId], references: [id], onDelete: Restrict)
+
+  createdAt              DateTime             @default(now())
+  isDeleted              Boolean              @default(false)
+
+  @@index([otherExpenseCategoryId])
+  @@index([date])
+  @@map("other_expense_ledger")
+}
 
 model Vehicle {
   id                 Int      @id @default(autoincrement())

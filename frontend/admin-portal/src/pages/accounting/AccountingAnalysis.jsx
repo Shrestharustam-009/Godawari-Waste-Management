@@ -4,6 +4,7 @@ import {
   TrendingUp, 
   TrendingDown, 
   Truck, 
+  Receipt,
   UserCircle,
   Loader2,
   AlertCircle
@@ -101,16 +102,16 @@ export default function AccountingAnalysis() {
     },
     {
       title: 'Standard Expenses',
-      value: formatCurrency(kpis.totalExpense - kpis.vehicleExpense - kpis.salaryExpense), // Approximation based on controller output
+      value: formatCurrency(kpis.standardExpense !== undefined ? kpis.standardExpense : (kpis.totalExpense - (kpis.otherExpense || 0) - (kpis.vehicleExpense || 0) - kpis.salaryExpense)),
       icon: TrendingDown,
       color: 'text-red-600',
       bgColor: 'bg-red-50',
       borderColor: 'border-red-100',
     },
     {
-      title: 'Vehicle Expenses',
-      value: formatCurrency(kpis.vehicleExpense),
-      icon: Truck,
+      title: 'Other Expenses (PAN)',
+      value: formatCurrency(kpis.otherExpense || 0),
+      icon: Receipt,
       color: 'text-orange-600',
       bgColor: 'bg-orange-50',
       borderColor: 'border-orange-100',
@@ -179,7 +180,7 @@ export default function AccountingAnalysis() {
 
         {/* Fleet & Salary Trend Line Chart */}
         <div className="bg-white dark:bg-slate-800 transition-colors duration-200 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
-          <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-6">Vehicle vs Salary Costs (6 Months)</h3>
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-6">Other Expenses (PAN) vs Salary Costs (6 Months)</h3>
           <div className="h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -190,7 +191,7 @@ export default function AccountingAnalysis() {
                   contentStyle={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                 />
                 <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px' }} />
-                <Line type="monotone" dataKey="Vehicle" stroke="#f97316" strokeWidth={3} dot={{ r: 4, fill: '#f97316', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} />
+                <Line type="monotone" dataKey="OtherExpense" name="Other Expenses (PAN)" stroke="#d97706" strokeWidth={3} dot={{ r: 4, fill: '#d97706', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} />
                 <Line type="monotone" dataKey="Salary" stroke="#3b82f6" strokeWidth={3} dot={{ r: 4, fill: '#3b82f6', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} />
               </LineChart>
             </ResponsiveContainer>

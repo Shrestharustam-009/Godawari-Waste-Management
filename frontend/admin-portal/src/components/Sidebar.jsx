@@ -14,6 +14,7 @@ import {
   TrendingUp,
   TrendingDown,
   Truck,
+  Receipt,
   UserCircle,
   FileText,
   RefreshCcw,
@@ -46,7 +47,9 @@ export default function Sidebar({ isOpen, onClose }) {
     { name: 'Analysis', path: '/accounting/analysis', icon: PieChart },
     { name: 'Income Ledger', path: '/accounting/income', icon: TrendingUp },
     { name: 'Expense Ledger', path: '/accounting/expense', icon: TrendingDown },
-    { name: 'Vehicle Expenses', path: '/accounting/vehicle-expenses', icon: Truck },
+    // Hidden per client request (preserved in codebase, replaced in menu by Other Expenses / PAN Bills):
+    // { name: 'Vehicle Expenses', path: '/accounting/vehicle-expenses', icon: Truck },
+    { name: 'Other Expenses (PAN)', path: '/accounting/other-expenses', icon: Receipt },
     { name: 'Staff Salary', path: '/accounting/staff-salary', icon: UserCircle },
     { name: 'Bonus Fees', path: '/accounting/bonus-fees', icon: Banknote },
     { name: 'VAT Register (IRD)', path: '/accounting/vat-register', icon: FileText },

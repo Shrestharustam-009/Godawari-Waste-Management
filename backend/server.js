@@ -451,6 +451,48 @@ async function startServer() {
     await prisma.$executeRawUnsafe(`ALTER TABLE expense_ledger ADD COLUMN IF NOT EXISTS "billNo" VARCHAR(80);`).catch(e => console.warn('[DB] expense billNo check:', e.message));
     await prisma.$executeRawUnsafe(`ALTER TABLE expense_ledger ADD COLUMN IF NOT EXISTS "companyVat" VARCHAR(30);`).catch(e => console.warn('[DB] expense companyVat check:', e.message));
 
+    // Ensure Other Expenses (PAN Bills) tables exist (0% VAT non-VAT expenses)
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "other_expense_categories" (
+        "id" SERIAL NOT NULL,
+        "name" VARCHAR(100) NOT NULL,
+        "description" VARCHAR(255),
+        "isActive" BOOLEAN NOT NULL DEFAULT true,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CONSTRAINT "other_expense_categories_pkey" PRIMARY KEY ("id")
+      );
+    `).catch(e => console.warn('[DB] other_expense_categories table check:', e.message));
+    await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX IF NOT EXISTS "other_expense_categories_name_key" ON "other_expense_categories"("name");`).catch(e => console.warn('[DB] other_expense_categories index check:', e.message));
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "other_expense_ledger" (
+        "id" SERIAL NOT NULL,
+        "date" TIMESTAMP(3) NOT NULL,
+        "amount" DECIMAL(10, 2) NOT NULL,
+        "purchasedFrom" VARCHAR(150) NOT NULL,
+        "panNumber" VARCHAR(30),
+        "firmNumber" VARCHAR(80),
+        "note" TEXT,
+        "otherExpenseCategoryId" INTEGER NOT NULL,
+        "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "isDeleted" BOOLEAN NOT NULL DEFAULT false,
+        CONSTRAINT "other_expense_ledger_pkey" PRIMARY KEY ("id"),
+        CONSTRAINT "other_expense_ledger_otherExpenseCategoryId_fkey"
+          FOREIGN KEY ("otherExpenseCategoryId") REFERENCES "other_expense_categories"("id")
+          ON DELETE RESTRICT ON UPDATE CASCADE
+      );
+    `).catch(e => console.warn('[DB] other_expense_ledger table check:', e.message));
+    await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "other_expense_ledger_otherExpenseCategoryId_idx" ON "other_expense_ledger"("otherExpenseCategoryId");`).catch(e => console.warn('[DB] other_expense_ledger cat idx check:', e.message));
+    await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "other_expense_ledger_date_idx" ON "other_expense_ledger"("date");`).catch(e => console.warn('[DB] other_expense_ledger date idx check:', e.message));
+    await prisma.$executeRawUnsafe(`
+      INSERT INTO "other_expense_categories" ("name", "description")
+      VALUES
+        ('Goods & Supplies', 'General goods purchased with PAN bill'),
+        ('Office & Stationery', 'Office supplies and daily consumables on PAN bill'),
+        ('Repairs & Maintenance', 'Local repair and maintenance PAN bills'),
+        ('Miscellaneous (PAN)', 'Other non-VAT PAN bill expenses')
+      ON CONFLICT ("name") DO NOTHING;
+    `).catch(e => console.warn('[DB] other_expense_categories seed check:', e.message));
+
     // Load deactivated users + customers into memory blacklist
     await loadBlacklist();
     

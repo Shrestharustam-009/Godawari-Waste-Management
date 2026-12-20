@@ -12,6 +12,9 @@ const {
   getSalaries,
   logVehicleExpense,
   getVehicleExpenses,
+  logOtherExpense,
+  getOtherExpenses,
+  deleteOtherExpense,
   getAccountingAnalysis,
   getFinancialStatements,
   getIncomeHistory,
@@ -45,6 +48,11 @@ router.get('/salary', authorizeRoles('ADMIN'), getSalaries);
 // ── Fleet Accounting ──
 router.post('/expenses/vehicle', authorizeRoles('ADMIN'), logVehicleExpense);
 router.get('/expenses/vehicle', authorizeRoles('ADMIN'), getVehicleExpenses);
+
+// ── Other Expenses (PAN Bills — 0% VAT) ──
+router.post('/expenses/other', authorizeRoles('ADMIN'), logOtherExpense);
+router.get('/expenses/other', authorizeRoles('ADMIN'), getOtherExpenses);
+router.delete('/expenses/other/:id', authorizeRoles('ADMIN'), deleteOtherExpense);
 
 // Reporting & Dashboards
 router.get('/analysis', authorizeRoles('ADMIN'), getAccountingAnalysis);

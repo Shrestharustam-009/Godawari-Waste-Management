@@ -30,7 +30,7 @@ async function getDashboardKPIs(req, res) {
     const { startOfDay, endOfDay } = getTodayBounds();
 
     // Run aggregations in parallel for maximum performance
-    const [incomeResult, expenseResult, todayIncomeResult] = await Promise.all([
+    const [incomeResult, expenseResult, otherExpenseResult, todayIncomeResult] = await Promise.all([
       // Total Income (All Time)
       prisma.incomeLedger.aggregate({
         _sum: { amount: true },
@@ -42,6 +42,14 @@ async function getDashboardKPIs(req, res) {
 
       // Total Expenses (All Time)
       prisma.expenseLedger.aggregate({
+        _sum: { amount: true },
+        where: {
+          isDeleted: false,
+        },
+      }),
+
+      // Other Expenses / PAN Bills (All Time — 0% VAT)
+      prisma.otherExpenseLedger.aggregate({
         _sum: { amount: true },
         where: {
           isDeleted: false,
@@ -64,7 +72,9 @@ async function getDashboardKPIs(req, res) {
 
     // Cast raw Prisma Decimal outputs to Decimal.js for safe arithmetic
     const totalIncome = new Decimal(incomeResult._sum.amount?.toString() || '0.00');
-    const totalExpenses = new Decimal(expenseResult._sum.amount?.toString() || '0.00');
+    const standardExpenses = new Decimal(expenseResult._sum.amount?.toString() || '0.00');
+    const otherExpenses = new Decimal(otherExpenseResult._sum.amount?.toString() || '0.00');
+    const totalExpenses = standardExpenses.plus(otherExpenses);
     const totalCollectedToday = new Decimal(todayIncomeResult._sum.amount?.toString() || '0.00');
     
     // Net Profit Calculation

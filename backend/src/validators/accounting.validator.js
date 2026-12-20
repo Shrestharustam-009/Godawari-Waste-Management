@@ -9,7 +9,7 @@ const { sanitizeText } = require('../utils/sanitize');
 const createCategorySchema = z.object({
   name: z.string().min(2, 'Category name must be at least 2 characters').max(100).transform(sanitizeText),
   description: z.string().max(255).transform(sanitizeText).optional(),
-  type: z.enum(['INCOME', 'EXPENSE', 'VEHICLE_EXPENSE']),
+  type: z.enum(['INCOME', 'EXPENSE', 'VEHICLE_EXPENSE', 'OTHER_EXPENSE']),
 }).strict();
 
 const logManualIncomeSchema = z.object({

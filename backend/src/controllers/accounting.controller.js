@@ -43,6 +43,10 @@ async function createCategory(req, res) {
       const existing = await prisma.vehicleExpenseCategory.findUnique({ where: { name } });
       if (existing) return res.status(409).json({ success: false, error: 'Vehicle expense category already exists.' });
       category = await prisma.vehicleExpenseCategory.create({ data: { name, description } });
+    } else if (type === 'OTHER_EXPENSE') {
+      const existing = await prisma.otherExpenseCategory.findUnique({ where: { name } });
+      if (existing) return res.status(409).json({ success: false, error: 'Other expense category already exists.' });
+      category = await prisma.otherExpenseCategory.create({ data: { name, description } });
     } else {
       return res.status(400).json({ success: false, error: 'Invalid category type.' });
     }
@@ -56,10 +60,11 @@ async function createCategory(req, res) {
 
 async function getAllCategories(req, res) {
   try {
-    const [incomeCategories, expenseCategories, vehicleExpenseCategories] = await Promise.all([
+    const [incomeCategories, expenseCategories, vehicleExpenseCategories, otherExpenseCategories] = await Promise.all([
       prisma.incomeCategory.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } }),
       prisma.expenseCategory.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } }),
-      prisma.vehicleExpenseCategory.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } })
+      prisma.vehicleExpenseCategory.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } }),
+      prisma.otherExpenseCategory.findMany({ where: { isActive: true }, orderBy: { name: 'asc' } })
     ]);
 
     return res.status(200).json({
@@ -67,7 +72,8 @@ async function getAllCategories(req, res) {
       data: {
         income: incomeCategories,
         expense: expenseCategories,
-        vehicleExpense: vehicleExpenseCategories
+        vehicleExpense: vehicleExpenseCategories,
+        otherExpense: otherExpenseCategories
       }
     });
   } catch (error) {
@@ -513,6 +519,207 @@ async function getVehicleExpenses(req, res) {
 }
 
 // ============================================================================
+// 5B. OTHER EXPENSES — PAN BILLS (0% VAT, Isolated Ledger)
+// ============================================================================
+
+async function logOtherExpense(req, res) {
+  try {
+    const { amount, otherExpenseCategoryId, date, purchasedFrom, panNumber, firmNumber, notes } = req.body;
+
+    if (!amount || !otherExpenseCategoryId || !date || !purchasedFrom || !String(purchasedFrom).trim()) {
+      return res.status(400).json({
+        success: false,
+        error: 'Missing required fields: amount, category, transaction date, and purchased from are required.'
+      });
+    }
+
+    const catId = parseInt(otherExpenseCategoryId, 10);
+    if (isNaN(catId) || catId <= 0) {
+      return res.status(400).json({ success: false, error: 'Invalid category ID.' });
+    }
+
+    const category = await prisma.otherExpenseCategory.findUnique({ where: { id: catId } });
+    if (!category || !category.isActive) {
+      return res.status(404).json({ success: false, error: 'Other Expense (PAN) category not found or inactive.' });
+    }
+
+    let grossAmount;
+    try {
+      grossAmount = new Decimal(amount);
+    } catch {
+      return res.status(400).json({ success: false, error: 'Invalid amount format.' });
+    }
+
+    if (grossAmount.lte(0)) {
+      return res.status(400).json({ success: false, error: 'Expense amount must be greater than zero.' });
+    }
+
+    const cleanPurchasedFrom = String(purchasedFrom).trim();
+    const cleanPan = panNumber ? String(panNumber).trim() : null;
+    const cleanFirmNo = firmNumber ? String(firmNumber).trim() : null;
+    const cleanNote = notes ? String(notes).trim() : '';
+
+    // Strictly 0% VAT — PAN bills must never add or split 13% VAT
+    const entry = await prisma.$transaction(async (tx) => {
+      if (req.user?.id) {
+        await tx.$executeRawUnsafe(`SET LOCAL app.current_user_id = '${String(req.user.id)}'`);
+      }
+
+      const created = await tx.otherExpenseLedger.create({
+        data: {
+          date: new Date(date),
+          amount: grossAmount.toFixed(2),
+          purchasedFrom: cleanPurchasedFrom,
+          panNumber: cleanPan,
+          firmNumber: cleanFirmNo,
+          note: cleanNote,
+          otherExpenseCategoryId: catId,
+        },
+        include: {
+          otherExpenseCategory: true,
+        }
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: 'OTHER_EXPENSE_CREATED',
+          entityType: 'OtherExpenseLedger',
+          entityId: String(created.id),
+          performedById: req.user?.id || null,
+          details: {
+            amount: created.amount.toString(),
+            purchasedFrom: created.purchasedFrom,
+            panNumber: created.panNumber,
+            firmNumber: created.firmNumber,
+            otherExpenseCategoryId: created.otherExpenseCategoryId,
+            categoryName: created.otherExpenseCategory?.name,
+            vatApplied: '0.00 (PAN Bill)',
+            note: created.note,
+            date: created.date,
+          },
+          ipAddress: req.ip,
+          userAgent: req.get('User-Agent'),
+        },
+      });
+
+      return created;
+    });
+
+    return res.status(201).json({
+      success: true,
+      data: {
+        id: entry.id,
+        date: entry.date,
+        amount: entry.amount.toString(),
+        purchasedFrom: entry.purchasedFrom,
+        panNumber: entry.panNumber || '',
+        firmNumber: entry.firmNumber || '',
+        otherExpenseCategoryId: entry.otherExpenseCategoryId,
+        categoryName: entry.otherExpenseCategory?.name || '',
+        note: entry.note || '',
+      }
+    });
+  } catch (error) {
+    console.error('[ACCOUNTING] logOtherExpense error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to log PAN bill expense.' });
+  }
+}
+
+async function getOtherExpenses(req, res) {
+  try {
+    const { startDate, endDate } = req.query;
+    const where = { isDeleted: false };
+
+    if (startDate || endDate) {
+      where.date = {};
+      if (startDate) where.date.gte = new Date(startDate);
+      if (endDate) {
+        const endStr = String(endDate);
+        where.date.lte = endStr.includes('T') ? new Date(endStr) : new Date(endStr + 'T23:59:59.999Z');
+      }
+    }
+
+    const entries = await prisma.otherExpenseLedger.findMany({
+      where,
+      include: {
+        otherExpenseCategory: true,
+      },
+      orderBy: { date: 'desc' }
+    });
+
+    const formatted = entries.map(tx => ({
+      id: tx.id,
+      date: tx.date,
+      amount: tx.amount.toString(),
+      purchasedFrom: tx.purchasedFrom,
+      panNumber: tx.panNumber || '',
+      firmNumber: tx.firmNumber || '',
+      otherExpenseCategoryId: tx.otherExpenseCategoryId,
+      categoryName: tx.otherExpenseCategory?.name || 'Uncategorized',
+      note: tx.note || '',
+    }));
+
+    return res.status(200).json({ success: true, data: formatted });
+  } catch (error) {
+    console.error('[ACCOUNTING] getOtherExpenses error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to retrieve PAN bill expenses.' });
+  }
+}
+
+async function deleteOtherExpense(req, res) {
+  try {
+    const expenseId = parseInt(req.params.id, 10);
+    if (isNaN(expenseId) || expenseId <= 0) {
+      return res.status(400).json({ success: false, error: 'Invalid expense ID.' });
+    }
+
+    const existing = await prisma.otherExpenseLedger.findUnique({ where: { id: expenseId } });
+    if (!existing || existing.isDeleted) {
+      return res.status(404).json({ success: false, error: 'PAN bill expense entry not found.' });
+    }
+
+    await prisma.$transaction(async (tx) => {
+      if (req.user?.id) {
+        await tx.$executeRawUnsafe(`SET LOCAL app.current_user_id = '${String(req.user.id)}'`);
+      }
+
+      await tx.otherExpenseLedger.update({
+        where: { id: expenseId },
+        data: { isDeleted: true },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: 'OTHER_EXPENSE_DELETED',
+          entityType: 'OtherExpenseLedger',
+          entityId: String(expenseId),
+          performedById: req.user?.id || null,
+          details: {
+            amount: existing.amount.toString(),
+            purchasedFrom: existing.purchasedFrom,
+            panNumber: existing.panNumber,
+            firmNumber: existing.firmNumber,
+            otherExpenseCategoryId: existing.otherExpenseCategoryId,
+            note: existing.note,
+            date: existing.date,
+          },
+          ipAddress: req.ip,
+          userAgent: req.get('User-Agent'),
+        },
+      });
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: 'PAN bill expense entry deleted successfully.',
+    });
+  } catch (error) {
+    console.error('[ACCOUNTING] deleteOtherExpense error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to delete PAN bill expense entry.' });
+  }
+}
+
+// ============================================================================
 // 6. ACCOUNTING ANALYSIS (KPIs & DASHBOARD)
 // ============================================================================
 
@@ -530,7 +737,11 @@ async function getAccountingAnalysis(req, res) {
       _sum: { amount: true }
     });
 
-    // 3. Vehicle Expenses
+    // 3. Vehicle Expenses (Hidden legacy ledger) & Other Expenses (PAN Bills)
+    const otherExpenseAgg = await prisma.otherExpenseLedger.aggregate({
+      where: { isDeleted: false },
+      _sum: { amount: true }
+    });
     const vehExpenseAgg = await prisma.vehicleExpenseLedger.aggregate({
       where: { isDeleted: false },
       _sum: { amount: true }
@@ -546,10 +757,11 @@ async function getAccountingAnalysis(req, res) {
     const totalRevenue = new Decimal(incomeAgg._sum.amount || 0);
     const standardExpense = new Decimal(stdExpenseAgg._sum.amount || 0);
     const vehicleExpense = new Decimal(vehExpenseAgg._sum.amount || 0);
+    const otherExpense = new Decimal(otherExpenseAgg._sum.amount || 0);
     
     const salaryGross = new Decimal(salaryAgg._sum.basicPay || 0);
 
-    const totalExpense = standardExpense.plus(vehicleExpense).plus(salaryGross);
+    const totalExpense = standardExpense.plus(otherExpense).plus(vehicleExpense).plus(salaryGross);
 
     // Dynamic Trend Data for the past 6 months
     const sixMonthsAgo = new Date();
@@ -569,6 +781,10 @@ async function getAccountingAnalysis(req, res) {
       where: { date: { gte: sixMonthsAgo }, isDeleted: false },
       select: { date: true, amount: true }
     });
+    const otherExp = await prisma.otherExpenseLedger.findMany({
+      where: { date: { gte: sixMonthsAgo }, isDeleted: false },
+      select: { date: true, amount: true }
+    });
     const salaries = await prisma.salaryLedger.findMany({
       where: { date: { gte: sixMonthsAgo }, isDeleted: false },
       select: { date: true, basicPay: true }
@@ -582,7 +798,7 @@ async function getAccountingAnalysis(req, res) {
       d.setMonth(d.getMonth() - i);
       const mStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       monthKeys.push(mStr);
-      trendMap[mStr] = { rawMonth: mStr, Revenue: 0, Expense: 0, Vehicle: 0, Salary: 0 };
+      trendMap[mStr] = { rawMonth: mStr, Revenue: 0, Expense: 0, OtherExpense: 0, Vehicle: 0, Salary: 0 };
     }
 
     const addAgg = (list, key, amountField = 'amount') => {
@@ -598,7 +814,9 @@ async function getAccountingAnalysis(req, res) {
 
     addAgg(incomes, 'Revenue');
     addAgg(expenses, 'Expense');
+    addAgg(otherExp, 'Expense');
     addAgg(vehicleExp, 'Vehicle');
+    addAgg(otherExp, 'OtherExpense');
     addAgg(salaries, 'Salary', 'basicPay');
 
     const trendData = monthKeys.map(m => trendMap[m]);
@@ -609,6 +827,8 @@ async function getAccountingAnalysis(req, res) {
         kpis: {
           totalRevenue: totalRevenue.toFixed(2),
           totalExpense: totalExpense.toFixed(2),
+          standardExpense: standardExpense.toFixed(2),
+          otherExpense: otherExpense.toFixed(2),
           vehicleExpense: vehicleExpense.toFixed(2),
           salaryExpense: salaryGross.toFixed(2),
         },
@@ -1089,6 +1309,9 @@ module.exports = {
   getSalaries,
   logVehicleExpense,
   getVehicleExpenses,
+  logOtherExpense,
+  getOtherExpenses,
+  deleteOtherExpense,
   getAccountingAnalysis,
   getFinancialStatements,
   getIncomeHistory,

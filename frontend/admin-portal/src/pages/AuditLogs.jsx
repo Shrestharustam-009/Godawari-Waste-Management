@@ -264,6 +264,8 @@ export default function AuditLogs() {
               <option value="ALL">All Tables</option>
               <option value="billing_ledger">billing_ledger</option>
               <option value="income_ledger">income_ledger</option>
+              <option value="ExpenseLedger">ExpenseLedger</option>
+              <option value="OtherExpenseLedger">OtherExpenseLedger</option>
               <option value="sales_return">sales_return</option>
               <option value="Customer">Customer</option>
               <option value="User">User</option>

@@ -583,6 +583,7 @@ export const generateVatRegisterHTML = ({ records = [], startDate = '', endDate 
 };
 
 export const generateExpenseRegisterHTML = ({ records, startDate, endDate, settings, formatDate, totalAmount, totalBase, totalVat }) => {
+  const commonPrintStyles = `${getBaseStyles()} body { font-size: 11px; max-width: 100%; padding: 15px; } .header-box { text-align: center; margin-bottom: 14px; }`;
   const companyName = escapeHTML(settings?.companyName) || 'Godawari Waste Management';
   const companyAddress = escapeHTML(settings?.companyAddress) || 'Lalitpur, Nepal';
   const panNumber = escapeHTML(settings?.panNumber) || '606698005';
@@ -651,6 +652,82 @@ export const generateExpenseRegisterHTML = ({ records, startDate, endDate, setti
               <td colspan="6" class="text-right">Grand Total (जम्मा कुल खर्च):</td>
               <td class="text-right">${formatCurrency(totalBase)}</td>
               <td class="text-right">${formatCurrency(totalVat)}</td>
+              <td class="text-right">${formatCurrency(totalAmount)}</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <div style="margin-top: 40px; display: flex; justify-content: space-between; font-size: 11px; padding: 0 40px;">
+          <div style="text-align: center; border-top: 1px solid #000; width: 180px; padding-top: 4px;">Prepared By (तयार गर्ने)</div>
+          <div style="text-align: center; border-top: 1px solid #000; width: 180px; padding-top: 4px;">Checked By (जाँच गर्ने)</div>
+          <div style="text-align: center; border-top: 1px solid #000; width: 180px; padding-top: 4px;">Authorized By (प्रमाणित गर्ने)</div>
+        </div>
+      </body>
+    </html>
+  `;
+};
+
+export const generateOtherExpenseRegisterHTML = ({ records, startDate, endDate, settings, formatDate, totalAmount }) => {
+  const commonPrintStyles = `${getBaseStyles()} body { font-size: 11px; max-width: 100%; padding: 15px; } .header-box { text-align: center; margin-bottom: 14px; }`;
+  const companyName = escapeHTML(settings?.companyName) || 'विनायक फोहोर व्यवस्थापन';
+  const companyAddress = escapeHTML(settings?.companyAddress) || 'टोखा-९, गणेशस्थान, काठमाडौँ';
+  const panNumber = escapeHTML(settings?.panNumber) || '606698005';
+
+  const rowsHTML = (records || []).map((tx, idx) => {
+    const amt = Number(tx.amount || 0);
+    return `
+      <tr>
+        <td style="text-align: center;">${idx + 1}</td>
+        <td>${escapeHTML(formatDate(tx.date))}</td>
+        <td>${escapeHTML(tx.purchasedFrom) || '-'}</td>
+        <td style="font-family: monospace;">${escapeHTML(tx.panNumber) || '-'}</td>
+        <td style="font-family: monospace;">${escapeHTML(tx.firmNumber) || '-'}</td>
+        <td>${escapeHTML(tx.categoryName) || '-'}</td>
+        <td class="text-right" style="font-weight: bold;">${formatCurrency(amt)}</td>
+        <td>${escapeHTML(tx.note) || '-'}</td>
+      </tr>
+    `;
+  }).join('');
+
+  return `
+    <html>
+      <head>
+        <title>Other Expenses (PAN Bills) Register</title>
+        <style>${commonPrintStyles} @page { size: landscape; }</style>
+      </head>
+      <body onload="window.print()">
+        ${getPrintButtons()}
+        <div class="header-box">
+          <div style="font-size: 16px; font-weight: bold;">${companyName}</div>
+          <div>${companyAddress} | PAN/VAT: ${panNumber}</div>
+          <div style="font-size: 14px; font-weight: bold; margin-top: 6px; text-decoration: underline;">
+            Other Expenses (PAN Bills) Register — प्यान बिल खर्च विवरण (0% VAT)
+          </div>
+          <div style="font-size: 11px; margin-top: 4px;">
+            Period: ${startDate ? escapeHTML(formatDate(startDate)) : 'Start'} to ${endDate ? escapeHTML(formatDate(endDate)) : 'Current'}
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 38px; text-align: center;">S.N.</th>
+              <th style="width: 95px;">Date (मिति)</th>
+              <th>Purchased From (खरिद गरिएको फर्म/व्यक्ति)</th>
+              <th style="width: 105px;">PAN Number</th>
+              <th style="width: 105px;">Firm / Bill No</th>
+              <th>Category</th>
+              <th class="text-right" style="width: 105px;">Amount (Rs)</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHTML || '<tr><td colspan="8" style="text-align: center; padding: 20px;">No PAN bill expense entries found.</td></tr>'}
+          </tbody>
+          <tfoot>
+            <tr style="font-weight: bold; background-color: #f8fafc;">
+              <td colspan="6" class="text-right">Grand Total (जम्मा प्यान बिल खर्च — No VAT):</td>
               <td class="text-right">${formatCurrency(totalAmount)}</td>
               <td></td>
             </tr>
